@@ -81,11 +81,26 @@ interface RepoIntelAPI {
 interface GoogleDriveSyncStatus {
     configured: boolean;
     connected: boolean;
+    needsReconnect: boolean;
+    syncing: boolean;
     autoSync: boolean;
     lastSyncAt: number | null;
     lastRestoreAt: number | null;
     lastError: string | null;
     remoteModifiedTime: string | null;
+    folderName: string;
+    folderId: string | null;
+    folderUrl: string | null;
+    syncedFileCount: number;
+}
+
+interface GoogleDriveSyncSummary {
+    uploaded: number;
+    downloaded: number;
+    deletedLocal: number;
+    deletedRemote: number;
+    conflictsResolved: number;
+    localFilesChanged: boolean;
 }
 
 interface GoogleDriveAuthStart {
@@ -158,8 +173,12 @@ export interface ElectronAPI {
         setAutoSync: (enabled: boolean) => Promise<GoogleDriveSyncStatus>;
         startAuth: () => Promise<GoogleDriveAuthStart>;
         pollAuth: (deviceCode: string) => Promise<GoogleDriveSyncStatus | { pending: true; slowDown?: boolean }>;
+        disconnect: () => Promise<GoogleDriveSyncStatus>;
+        openFolder: () => Promise<boolean>;
         syncNow: () => Promise<GoogleDriveSyncStatus>;
         restore: () => Promise<GoogleDriveSyncStatus>;
+        onFilesUpdated: (callback: (summary: GoogleDriveSyncSummary) => void) => () => void;
+        onStatusChanged: (callback: (status: GoogleDriveSyncStatus) => void) => () => void;
     };
 
     // AI Prompts CRUD
@@ -301,8 +320,16 @@ const electronAPI: ElectronAPI = {
         setAutoSync: (enabled: boolean) => ipcRenderer.invoke('google-drive:set-auto-sync', enabled),
         startAuth: () => ipcRenderer.invoke('google-drive:start-auth'),
         pollAuth: (deviceCode: string) => ipcRenderer.invoke('google-drive:poll-auth', deviceCode),
+        disconnect: () => ipcRenderer.invoke('google-drive:disconnect'),
+        openFolder: () => ipcRenderer.invoke('google-drive:open-folder'),
         syncNow: () => ipcRenderer.invoke('google-drive:sync-now'),
         restore: () => ipcRenderer.invoke('google-drive:restore'),
+        onFilesUpdated: (callback: (summary: GoogleDriveSyncSummary) => void) => {
+            return subscribeIpcChannel(ipcRenderer, 'google-drive:files-updated', callback);
+        },
+        onStatusChanged: (callback: (status: GoogleDriveSyncStatus) => void) => {
+            return subscribeIpcChannel(ipcRenderer, 'google-drive:status-changed', callback);
+        },
     },
 
     // Menu event listeners (from main process)

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { X, Key, Save, Check, AlertCircle, Eye, EyeOff, ExternalLink, FolderOpen, Type as TypeIcon, Link2, Palette, Moon, Sun, BarChart3, History, HelpCircle, Radio, Cloud, RefreshCw, Download } from 'lucide-react';
+import { X, Key, Save, Check, AlertCircle, Eye, EyeOff, ExternalLink, FolderOpen, Type as TypeIcon, Link2, Palette, Moon, Sun, BarChart3, History, HelpCircle, Radio, Cloud, RefreshCw, Download, Unlink } from 'lucide-react';
 import { getFactCheckSearchMode, OpenRouterSearchMode, setFactCheckSearchMode } from '../services/openRouterSearch';
 import {
     getFactCheckExtractionModelId,
@@ -48,11 +48,17 @@ type SettingsSectionId = 'api' | 'appearance' | 'tools' | 'factcheck' | 'sync' |
 interface GoogleDriveStatus {
     configured: boolean;
     connected: boolean;
+    needsReconnect: boolean;
+    syncing: boolean;
     autoSync: boolean;
     lastSyncAt: number | null;
     lastRestoreAt: number | null;
     lastError: string | null;
     remoteModifiedTime: string | null;
+    folderName: string;
+    folderId: string | null;
+    folderUrl: string | null;
+    syncedFileCount: number;
 }
 
 interface GoogleDriveAuthStart {
@@ -119,6 +125,7 @@ export function SettingsModal({ isOpen, onClose, isFirstRun = false }: SettingsM
     const isMounted = useRef(true);
     const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
     const workspaceSaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+    const authPollIntervalRef = useRef<NodeJS.Timeout | null>(null);
     const scrollContainerRef = useRef<HTMLDivElement | null>(null);
     const sectionRefs = useRef<Record<SettingsSectionId, HTMLDivElement | null>>({
         api: null,
@@ -140,8 +147,27 @@ export function SettingsModal({ isOpen, onClose, isFirstRun = false }: SettingsM
             if (workspaceSaveTimeoutRef.current) {
                 clearTimeout(workspaceSaveTimeoutRef.current);
             }
+            if (authPollIntervalRef.current) {
+                clearInterval(authPollIntervalRef.current);
+            }
         };
     }, []);
+
+    useEffect(() => {
+        if (!isOpen || !window.electron?.googleDrive?.onStatusChanged) return;
+        return window.electron.googleDrive.onStatusChanged((status) => {
+            if (isMounted.current) {
+                setGoogleDriveStatus(status);
+            }
+        });
+    }, [isOpen]);
+
+    useEffect(() => {
+        if (!isOpen && authPollIntervalRef.current) {
+            clearInterval(authPollIntervalRef.current);
+            authPollIntervalRef.current = null;
+        }
+    }, [isOpen]);
 
     // Load existing keys on mount
     useEffect(() => {
@@ -339,8 +365,67 @@ export function SettingsModal({ isOpen, onClose, isFirstRun = false }: SettingsM
         }
     };
 
+    const stopAuthPolling = () => {
+        if (authPollIntervalRef.current) {
+            clearInterval(authPollIntervalRef.current);
+            authPollIntervalRef.current = null;
+        }
+    };
+
+    const completeGoogleAuthConnection = async (connectedStatus: GoogleDriveStatus) => {
+        stopAuthPolling();
+        if (!isMounted.current) return;
+        setGoogleDriveStatus(connectedStatus);
+        setGoogleDriveAuth(null);
+        setGoogleDriveMessage('Google Drive connected. Syncing files with "Diff & Commit"...');
+
+        if (window.electron?.googleDrive?.syncNow) {
+            setGoogleDriveBusy(true);
+            try {
+                const syncedStatus = await window.electron.googleDrive.syncNow();
+                if (isMounted.current) {
+                    setGoogleDriveStatus(syncedStatus);
+                    setGoogleDriveMessage(`Connected and synced to Google Drive (${syncedStatus.folderName}).`);
+                }
+            } catch (syncError) {
+                console.error('Initial sync after connect failed:', syncError);
+                if (isMounted.current) {
+                    setGoogleDriveError(
+                        syncError instanceof Error
+                            ? `Connected, but initial sync failed: ${syncError.message}`
+                            : 'Connected, but initial sync failed.'
+                    );
+                }
+            } finally {
+                if (isMounted.current) setGoogleDriveBusy(false);
+            }
+        }
+    };
+
+    const pollGoogleAuthOnce = async (deviceCode: string, silentPending = false) => {
+        if (!window.electron?.googleDrive?.pollAuth) return;
+        try {
+            const result = await window.electron.googleDrive.pollAuth(deviceCode);
+            if ('pending' in result) {
+                if (!silentPending && isMounted.current) {
+                    setGoogleDriveMessage('Still waiting for Google sign-in in your browser...');
+                }
+                return;
+            }
+            await completeGoogleAuthConnection(result);
+        } catch (e) {
+            stopAuthPolling();
+            console.error('Failed to finish Google Drive auth:', e);
+            if (isMounted.current) {
+                setGoogleDriveAuth(null);
+                setGoogleDriveError(e instanceof Error ? e.message : 'Google authorization was not completed.');
+            }
+        }
+    };
+
     const handleGoogleConnect = async () => {
         if (!window.electron?.googleDrive?.startAuth) return;
+        stopAuthPolling();
         setGoogleDriveBusy(true);
         setGoogleDriveError(null);
         setGoogleDriveMessage(null);
@@ -348,38 +433,73 @@ export function SettingsModal({ isOpen, onClose, isFirstRun = false }: SettingsM
             const auth = await window.electron.googleDrive.startAuth();
             if (isMounted.current) {
                 setGoogleDriveAuth(auth);
-                setGoogleDriveMessage('Enter this code in Google, then return here and finish connecting.');
+                setGoogleDriveMessage('Browser opened. Complete Google sign-in to finish connecting automatically.');
+                authPollIntervalRef.current = setInterval(() => {
+                    void pollGoogleAuthOnce(auth.deviceCode, true);
+                }, Math.max(1000, (auth.interval || 1) * 1000));
             }
         } catch (e) {
             console.error('Failed to start Google Drive auth:', e);
-            if (isMounted.current) setGoogleDriveError('Failed to start Google authorization. Check the OAuth credentials.');
+            if (isMounted.current) {
+                setGoogleDriveError(
+                    e instanceof Error
+                        ? e.message
+                        : 'Failed to start Google authorization. Check the OAuth credentials.'
+                );
+            }
         } finally {
             if (isMounted.current) setGoogleDriveBusy(false);
         }
     };
 
     const handleGooglePoll = async () => {
-        if (!window.electron?.googleDrive?.pollAuth || !googleDriveAuth) return;
+        if (!googleDriveAuth) return;
         setGoogleDriveBusy(true);
         setGoogleDriveError(null);
         try {
-            const result = await window.electron.googleDrive.pollAuth(googleDriveAuth.deviceCode);
-            if ('pending' in result) {
-                if (isMounted.current) {
-                    setGoogleDriveMessage(result.slowDown ? 'Google asked us to wait longer before checking again.' : 'Authorization is still pending.');
-                }
-                return;
-            }
-            if (isMounted.current) {
-                setGoogleDriveStatus(result);
-                setGoogleDriveAuth(null);
-                setGoogleDriveMessage('Google Drive connected.');
-            }
-        } catch (e) {
-            console.error('Failed to finish Google Drive auth:', e);
-            if (isMounted.current) setGoogleDriveError('Google authorization was not completed.');
+            await pollGoogleAuthOnce(googleDriveAuth.deviceCode, false);
         } finally {
             if (isMounted.current) setGoogleDriveBusy(false);
+        }
+    };
+
+    const handleGoogleCancelAuth = () => {
+        stopAuthPolling();
+        setGoogleDriveAuth(null);
+        setGoogleDriveMessage(null);
+    };
+
+    const handleGoogleDisconnect = async () => {
+        if (!window.electron?.googleDrive?.disconnect) return;
+        stopAuthPolling();
+        setGoogleDriveBusy(true);
+        setGoogleDriveError(null);
+        setGoogleDriveMessage(null);
+        try {
+            const status = await window.electron.googleDrive.disconnect();
+            if (isMounted.current) {
+                setGoogleDriveStatus(status);
+                setGoogleDriveAuth(null);
+                setGoogleDriveMessage('Google Drive disconnected.');
+            }
+        } catch (e) {
+            console.error('Failed to disconnect Google Drive:', e);
+            if (isMounted.current) setGoogleDriveError('Failed to disconnect Google Drive.');
+        } finally {
+            if (isMounted.current) setGoogleDriveBusy(false);
+        }
+    };
+
+    const handleGoogleOpenFolder = async () => {
+        if (!window.electron?.googleDrive?.openFolder) return;
+        try {
+            const opened = await window.electron.googleDrive.openFolder();
+            if (!opened && isMounted.current) {
+                setGoogleDriveMessage('Sync once to create your "Diff & Commit" folder in Google Drive.');
+            }
+        } catch (e) {
+            console.error('Failed to open Google Drive folder:', e);
+            if (isMounted.current) setGoogleDriveError('Could not open Google Drive folder.');
         }
     };
 
@@ -404,11 +524,13 @@ export function SettingsModal({ isOpen, onClose, isFirstRun = false }: SettingsM
             const status = await window.electron.googleDrive.syncNow();
             if (isMounted.current) {
                 setGoogleDriveStatus(status);
-                setGoogleDriveMessage('Projects synced to Google Drive.');
+                setGoogleDriveMessage(`Synced with Google Drive (${status.syncedFileCount} files tracked in "${status.folderName}").`);
             }
         } catch (e) {
             console.error('Failed to sync to Google Drive:', e);
-            if (isMounted.current) setGoogleDriveError('Failed to sync to Google Drive.');
+            if (isMounted.current) {
+                setGoogleDriveError(e instanceof Error ? e.message : 'Failed to sync with Google Drive.');
+            }
         } finally {
             if (isMounted.current) setGoogleDriveBusy(false);
         }
@@ -423,11 +545,13 @@ export function SettingsModal({ isOpen, onClose, isFirstRun = false }: SettingsM
             const status = await window.electron.googleDrive.restore();
             if (isMounted.current) {
                 setGoogleDriveStatus(status);
-                setGoogleDriveMessage('Projects restored from Google Drive. Reopen the repository to refresh the list.');
+                setGoogleDriveMessage('Pulled latest files from Google Drive and refreshed your workspace.');
             }
         } catch (e) {
-            console.error('Failed to restore from Google Drive:', e);
-            if (isMounted.current) setGoogleDriveError('Failed to restore from Google Drive.');
+            console.error('Failed to pull from Google Drive:', e);
+            if (isMounted.current) {
+                setGoogleDriveError(e instanceof Error ? e.message : 'Failed to pull files from Google Drive.');
+            }
         } finally {
             if (isMounted.current) setGoogleDriveBusy(false);
         }
@@ -1003,15 +1127,31 @@ export function SettingsModal({ isOpen, onClose, isFirstRun = false }: SettingsM
                                     </div>
                                     <div>
                                         <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Google Drive Sync</h3>
-                                        <p className="text-xs text-gray-500 dark:text-gray-400">Backs up all repositories to Drive app data and restores newer snapshots on launch.</p>
+                                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                                            Two-way syncs repositories, projects, commits, and project graphs to your visible &quot;{googleDriveStatus?.folderName || 'Diff & Commit'}&quot; folder in My Drive.
+                                        </p>
                                     </div>
                                 </div>
 
                                 <div className="grid grid-cols-2 gap-2 text-xs">
                                     <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 px-3 py-2">
                                         <span className="block text-gray-500 dark:text-gray-400">Status</span>
-                                        <span className="font-medium text-gray-800 dark:text-gray-100">
-                                            {googleDriveStatus?.connected ? 'Connected' : googleDriveStatus?.configured ? 'Configured' : 'Not configured'}
+                                        <span className={`font-medium ${
+                                            googleDriveStatus?.needsReconnect
+                                                ? 'text-amber-600 dark:text-amber-400'
+                                                : googleDriveStatus?.connected
+                                                    ? 'text-green-600 dark:text-green-400'
+                                                    : 'text-gray-800 dark:text-gray-100'
+                                        }`}>
+                                            {googleDriveStatus?.syncing
+                                                ? 'Syncing...'
+                                                : googleDriveStatus?.needsReconnect
+                                                    ? 'Reconnect required'
+                                                    : googleDriveStatus?.connected
+                                                        ? 'Connected'
+                                                        : googleDriveStatus?.configured
+                                                            ? 'Configured (not connected)'
+                                                            : 'Not configured'}
                                         </span>
                                     </div>
                                     <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 px-3 py-2">
@@ -1019,6 +1159,22 @@ export function SettingsModal({ isOpen, onClose, isFirstRun = false }: SettingsM
                                         <span className="font-medium text-gray-800 dark:text-gray-100">{formatSyncTime(googleDriveStatus?.lastSyncAt)}</span>
                                     </div>
                                 </div>
+
+                                {googleDriveStatus?.connected && (
+                                    <div className="flex items-center justify-between gap-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 px-3 py-2 text-xs">
+                                        <div className="text-gray-600 dark:text-gray-300">
+                                            <span className="font-medium text-gray-800 dark:text-gray-100">My Drive / {googleDriveStatus.folderName}</span>
+                                            <span className="ml-2 text-gray-500 dark:text-gray-400">({googleDriveStatus.syncedFileCount} files synced)</span>
+                                        </div>
+                                        <button
+                                            onClick={handleGoogleOpenFolder}
+                                            className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-400 hover:underline font-medium"
+                                        >
+                                            Open in Drive
+                                            <ExternalLink className="w-3 h-3" />
+                                        </button>
+                                    </div>
+                                )}
 
                                 <div className="space-y-2">
                                     <label className="text-xs font-medium text-gray-600 dark:text-gray-400">OAuth Client ID</label>
@@ -1053,34 +1209,55 @@ export function SettingsModal({ isOpen, onClose, isFirstRun = false }: SettingsM
                                     <button
                                         onClick={handleGoogleConnect}
                                         disabled={googleDriveBusy || !googleDriveStatus?.configured}
-                                        className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                        className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+                                            googleDriveStatus?.needsReconnect
+                                                ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                                                : 'bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-gray-700'
+                                        }`}
                                     >
                                         <Cloud className="w-4 h-4" />
-                                        Connect
+                                        {googleDriveStatus?.needsReconnect || googleDriveStatus?.connected ? 'Reconnect Google Drive' : 'Connect Google Drive'}
                                     </button>
+                                    {(googleDriveStatus?.connected || googleDriveStatus?.needsReconnect) && (
+                                        <button
+                                            onClick={handleGoogleDisconnect}
+                                            disabled={googleDriveBusy}
+                                            className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                        >
+                                            <Unlink className="w-4 h-4" />
+                                            Disconnect
+                                        </button>
+                                    )}
                                 </div>
 
                                 {googleDriveAuth && (
                                     <div className="space-y-2 rounded-lg border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-900/20 p-3">
-                                        <div className="text-xs text-gray-600 dark:text-gray-300">Enter this code at Google:</div>
-                                        <div className="text-lg font-semibold tracking-wider text-gray-900 dark:text-white">{googleDriveAuth.userCode}</div>
-                                        <a
-                                            href={googleDriveAuth.verificationUrlComplete || googleDriveAuth.verificationUrl}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            className="inline-flex items-center gap-1 text-xs text-indigo-700 dark:text-indigo-300 hover:underline"
-                                        >
-                                            Open Google authorization
-                                            <ExternalLink className="w-3 h-3" />
-                                        </a>
-                                        <div>
+                                        <div className="text-xs font-medium text-gray-800 dark:text-gray-200">
+                                            Waiting for Google sign-in in your browser...
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-3 pt-1">
+                                            <a
+                                                href={googleDriveAuth.verificationUrlComplete || googleDriveAuth.verificationUrl}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="inline-flex items-center gap-1 text-xs text-indigo-700 dark:text-indigo-300 hover:underline"
+                                            >
+                                                Reopen Google sign-in
+                                                <ExternalLink className="w-3 h-3" />
+                                            </a>
                                             <button
                                                 onClick={handleGooglePoll}
                                                 disabled={googleDriveBusy}
-                                                className="mt-2 flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                                className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50 transition-colors"
                                             >
-                                                <Check className="w-4 h-4" />
-                                                Finish Connecting
+                                                <Check className="w-3.5 h-3.5" />
+                                                Check Now
+                                            </button>
+                                            <button
+                                                onClick={handleGoogleCancelAuth}
+                                                className="text-xs text-gray-600 dark:text-gray-400 hover:underline"
+                                            >
+                                                Cancel
                                             </button>
                                         </div>
                                     </div>
@@ -1094,9 +1271,9 @@ export function SettingsModal({ isOpen, onClose, isFirstRun = false }: SettingsM
                                         className="mt-0.5 rounded border-gray-300 dark:border-gray-600 text-indigo-600 focus:ring-indigo-500"
                                     />
                                     <span>
-                                        <span className="block">Auto-sync project changes</span>
+                                        <span className="block">Auto-sync across devices</span>
                                         <span className="block text-xs text-gray-500 dark:text-gray-400">
-                                            Uploads after project saves and restores newer Drive snapshots when the app starts.
+                                            Automatically pushes saves (and flushes on exit) and pulls newer files from Google Drive on launch and window focus.
                                         </span>
                                     </span>
                                 </label>
@@ -1104,24 +1281,24 @@ export function SettingsModal({ isOpen, onClose, isFirstRun = false }: SettingsM
                                 <div className="flex flex-wrap gap-2">
                                     <button
                                         onClick={handleGoogleSyncNow}
-                                        disabled={googleDriveBusy || !googleDriveStatus?.connected}
+                                        disabled={googleDriveBusy || googleDriveStatus?.syncing || !googleDriveStatus?.connected}
                                         className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                                     >
-                                        <RefreshCw className="w-4 h-4" />
+                                        <RefreshCw className={`w-4 h-4 ${googleDriveStatus?.syncing ? 'animate-spin' : ''}`} />
                                         Sync Now
                                     </button>
                                     <button
                                         onClick={handleGoogleRestore}
-                                        disabled={googleDriveBusy || !googleDriveStatus?.connected}
+                                        disabled={googleDriveBusy || googleDriveStatus?.syncing || !googleDriveStatus?.connected}
                                         className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                                     >
                                         <Download className="w-4 h-4" />
-                                        Restore
+                                        Pull from Drive
                                     </button>
                                 </div>
 
                                 <div className="text-xs text-gray-500 dark:text-gray-400">
-                                    Remote snapshot: {formatSyncTime(googleDriveStatus?.remoteModifiedTime)}
+                                    Latest Drive update: {formatSyncTime(googleDriveStatus?.remoteModifiedTime)}
                                 </div>
 
                                 {googleDriveMessage && (
@@ -1131,8 +1308,8 @@ export function SettingsModal({ isOpen, onClose, isFirstRun = false }: SettingsM
                                     </div>
                                 )}
                                 {(googleDriveError || googleDriveStatus?.lastError) && (
-                                    <div className="flex items-center gap-2 p-3 bg-red-50 dark:bg-red-900/20 rounded-lg border border-red-200 dark:border-red-800">
-                                        <AlertCircle className="w-4 h-4 text-red-500 flex-shrink-0" />
+                                    <div className="flex items-start gap-2 p-3 bg-red-50 dark:bg-red-900/20 rounded-lg border border-red-200 dark:border-red-800">
+                                        <AlertCircle className="w-4 h-4 mt-0.5 text-red-500 flex-shrink-0" />
                                         <p className="text-sm text-red-600 dark:text-red-400">{googleDriveError || googleDriveStatus?.lastError}</p>
                                     </div>
                                 )}

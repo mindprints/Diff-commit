@@ -270,6 +270,10 @@ function createWindow() {
         createdWindow.close();
     });
 
+    createdWindow.on('focus', () => {
+        void googleDriveSync?.syncIfStale();
+    });
+
     createdWindow.on('closed', () => {
         windowLifecycleState.delete(createdWindow.id);
     });
@@ -847,20 +851,31 @@ ${body}
     const COMMITS_FILE = 'commits.json';
     const METADATA_FILE = 'metadata.json';
 
-    googleDriveSync = new GoogleDriveSyncService(store, getReposRootPath, {
-        projectContentFile: PROJECT_CONTENT_FILE,
-        diffCommitDir: DIFF_COMMIT_DIR,
-        commitsFile: COMMITS_FILE,
-        metadataFile: METADATA_FILE,
-    });
+    googleDriveSync = new GoogleDriveSyncService(
+        store,
+        getReposRootPath,
+        {
+            projectContentFile: PROJECT_CONTENT_FILE,
+            diffCommitDir: DIFF_COMMIT_DIR,
+            commitsFile: COMMITS_FILE,
+            metadataFile: METADATA_FILE,
+        },
+        {
+            onFilesUpdated: (summary) => sendToRenderer('google-drive:files-updated', summary),
+            onStatusChanged: (status) => sendToRenderer('google-drive:status-changed', status),
+        }
+    );
 
     try {
-        const restored = await googleDriveSync.restoreIfRemoteIsNewer();
+        const restored = await Promise.race([
+            googleDriveSync.restoreIfRemoteIsNewer(),
+            new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 15000)),
+        ]);
         if (restored) {
-            console.log('[GoogleDrive] Restored newer project snapshot before repository load.');
+            console.log('[GoogleDrive] Synced newer project files from Google Drive before repository load.');
         }
     } catch (e) {
-        console.warn('[GoogleDrive] Startup restore skipped:', e);
+        console.warn('[GoogleDrive] Startup sync skipped:', e);
     }
 
     function scheduleGoogleDriveAutoSync(): void {
@@ -891,6 +906,16 @@ ${body}
     ipcMain.handle('google-drive:poll-auth', async (_event, deviceCode: string) => {
         if (!googleDriveSync) throw new Error('Google Drive sync is not initialized.');
         return await googleDriveSync.pollAuth(deviceCode);
+    });
+
+    ipcMain.handle('google-drive:disconnect', async () => {
+        if (!googleDriveSync) throw new Error('Google Drive sync is not initialized.');
+        return await googleDriveSync.disconnect();
+    });
+
+    ipcMain.handle('google-drive:open-folder', async () => {
+        if (!googleDriveSync) throw new Error('Google Drive sync is not initialized.');
+        return await googleDriveSync.openDriveFolder();
     });
 
     ipcMain.handle('google-drive:sync-now', async () => {
@@ -1830,6 +1855,7 @@ ${body}
 
         fs.mkdirSync(graphDir, { recursive: true });
         fs.writeFileSync(graphPath, JSON.stringify({ nodes, edges }, null, 2), 'utf-8');
+        scheduleGoogleDriveAutoSync();
         return true;
     });
 
@@ -2153,6 +2179,27 @@ export function getFolderInitializer(): AppFolderInitializer {
     }
     return folderInitializer;
 }
+
+let isFlushingDriveBeforeQuit = false;
+let hasFlushedDriveBeforeQuit = false;
+
+app.on('before-quit', (event) => {
+    if (!googleDriveSync || hasFlushedDriveBeforeQuit) return;
+    if (isFlushingDriveBeforeQuit) {
+        event.preventDefault();
+        return;
+    }
+    event.preventDefault();
+    isFlushingDriveBeforeQuit = true;
+    void googleDriveSync
+        .flushPendingSync(10000)
+        .catch((err) => console.warn('[GoogleDrive] Error flushing sync before quit:', err))
+        .finally(() => {
+            hasFlushedDriveBeforeQuit = true;
+            isFlushingDriveBeforeQuit = false;
+            app.quit();
+        });
+});
 
 app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') {

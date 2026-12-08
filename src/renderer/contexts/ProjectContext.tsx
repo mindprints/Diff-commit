@@ -404,6 +404,48 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         });
     }, [currentDraftSnapshotKey]);
 
+    useEffect(() => {
+        if (!window.electron?.googleDrive?.onFilesUpdated) return;
+        return window.electron.googleDrive.onFilesUpdated(async () => {
+            try {
+                await refreshProjects();
+                if (!currentProject?.path) return;
+
+                if (window.electron?.loadProjectCommits) {
+                    try {
+                        const freshCommits = await window.electron.loadProjectCommits(currentProject.path);
+                        setCommits(freshCommits);
+                    } catch (err) {
+                        console.warn('[GoogleDrive] Failed to refresh commits after sync:', err);
+                    }
+                }
+
+                if (!hasUnpersistedChanges && window.electron?.loadProjectContent) {
+                    const freshContent = await window.electron.loadProjectContent(currentProject.path);
+                    if (freshContent !== currentProject.content) {
+                        await loadProject(currentProject.id);
+                        setOriginalText(freshContent);
+                        setPreviewText(freshContent);
+                        setModifiedText('');
+                        resetDiffState();
+                    }
+                }
+            } catch (err) {
+                console.warn('[GoogleDrive] Failed to refresh workspace after sync:', err);
+            }
+        });
+    }, [
+        refreshProjects,
+        currentProject,
+        hasUnpersistedChanges,
+        loadProject,
+        setCommits,
+        setOriginalText,
+        setPreviewText,
+        setModifiedText,
+        resetDiffState,
+    ]);
+
     const contextValue = useMemo(() => ({
         projects, currentProject, loadProject, saveCurrentProject, createNewProject,
         handleLoadProject, handleCreateProject,

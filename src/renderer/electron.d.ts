@@ -18,6 +18,40 @@ export type ChatCompletionPayload = {
     plugins?: Array<{ id: string;[key: string]: unknown }>;
 };
 
+export interface GoogleDriveSyncStatus {
+    configured: boolean;
+    connected: boolean;
+    needsReconnect: boolean;
+    syncing: boolean;
+    autoSync: boolean;
+    lastSyncAt: number | null;
+    lastRestoreAt: number | null;
+    lastError: string | null;
+    remoteModifiedTime: string | null;
+    folderName: string;
+    folderId: string | null;
+    folderUrl: string | null;
+    syncedFileCount: number;
+}
+
+export interface GoogleDriveAuthStart {
+    deviceCode: string;
+    userCode: string;
+    verificationUrl: string;
+    verificationUrlComplete?: string;
+    expiresIn: number;
+    interval: number;
+}
+
+export interface GoogleDriveSyncSummary {
+    uploaded: number;
+    downloaded: number;
+    deletedLocal: number;
+    deletedRemote: number;
+    conflictsResolved: number;
+    localFilesChanged: boolean;
+}
+
 export interface IElectronAPI {
     platform: string;
     resourcesPath: string;
@@ -111,68 +145,17 @@ export interface IElectronAPI {
     };
 
     googleDrive?: {
-        getStatus: () => Promise<{
-            configured: boolean;
-            connected: boolean;
-            autoSync: boolean;
-            lastSyncAt: number | null;
-            lastRestoreAt: number | null;
-            lastError: string | null;
-            remoteModifiedTime: string | null;
-        }>;
-        setCredentials: (clientId: string, clientSecret: string) => Promise<{
-            configured: boolean;
-            connected: boolean;
-            autoSync: boolean;
-            lastSyncAt: number | null;
-            lastRestoreAt: number | null;
-            lastError: string | null;
-            remoteModifiedTime: string | null;
-        }>;
-        setAutoSync: (enabled: boolean) => Promise<{
-            configured: boolean;
-            connected: boolean;
-            autoSync: boolean;
-            lastSyncAt: number | null;
-            lastRestoreAt: number | null;
-            lastError: string | null;
-            remoteModifiedTime: string | null;
-        }>;
-        startAuth: () => Promise<{
-            deviceCode: string;
-            userCode: string;
-            verificationUrl: string;
-            verificationUrlComplete?: string;
-            expiresIn: number;
-            interval: number;
-        }>;
-        pollAuth: (deviceCode: string) => Promise<{
-            configured: boolean;
-            connected: boolean;
-            autoSync: boolean;
-            lastSyncAt: number | null;
-            lastRestoreAt: number | null;
-            lastError: string | null;
-            remoteModifiedTime: string | null;
-        } | { pending: true; slowDown?: boolean }>;
-        syncNow: () => Promise<{
-            configured: boolean;
-            connected: boolean;
-            autoSync: boolean;
-            lastSyncAt: number | null;
-            lastRestoreAt: number | null;
-            lastError: string | null;
-            remoteModifiedTime: string | null;
-        }>;
-        restore: () => Promise<{
-            configured: boolean;
-            connected: boolean;
-            autoSync: boolean;
-            lastSyncAt: number | null;
-            lastRestoreAt: number | null;
-            lastError: string | null;
-            remoteModifiedTime: string | null;
-        }>;
+        getStatus: () => Promise<GoogleDriveSyncStatus>;
+        setCredentials: (clientId: string, clientSecret: string) => Promise<GoogleDriveSyncStatus>;
+        setAutoSync: (enabled: boolean) => Promise<GoogleDriveSyncStatus>;
+        startAuth: () => Promise<GoogleDriveAuthStart>;
+        pollAuth: (deviceCode: string) => Promise<GoogleDriveSyncStatus | { pending: true; slowDown?: boolean }>;
+        disconnect: () => Promise<GoogleDriveSyncStatus>;
+        openFolder: () => Promise<boolean>;
+        syncNow: () => Promise<GoogleDriveSyncStatus>;
+        restore: () => Promise<GoogleDriveSyncStatus>;
+        onFilesUpdated?: (callback: (summary: GoogleDriveSyncSummary) => void) => () => void;
+        onStatusChanged?: (callback: (status: GoogleDriveSyncStatus) => void) => () => void;
     };
 
     // Menu event listeners

@@ -16,7 +16,7 @@
     flex: 1;
     overflow: hidden;
     cursor: grab;
-    background-size: 20px 20px;
+    background-size: 24px 24px;
     background-image: radial-gradient(circle, #cbd5e1 1px, transparent 1px);
 }
 
@@ -30,15 +30,14 @@
 
 .project-node {
     position: absolute;
-    width: 200px;
-    padding: 12px;
+    padding: 12px 14px;
     background: white;
-    border: 2px solid #e2e8f0;
+    border: 1.5px solid #e2e8f0;
     border-radius: 12px;
-    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+    box-shadow: 0 2px 6px -1px rgb(0 0 0 / 0.08);
     cursor: pointer;
     user-select: none;
-    transition: box-shadow 0.2s, transform 0.1s, border-color 0.2s;
+    transition: box-shadow 0.15s ease, border-color 0.15s ease;
     z-index: 10;
 }
 
@@ -48,21 +47,27 @@
     color: white;
 }
 
+.project-node:hover {
+    box-shadow: 0 10px 18px -4px rgb(0 0 0 / 0.14);
+    border-color: #6366f1;
+    z-index: 20;
+}
+
+.project-node.selected {
+    border-color: #6366f1;
+    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.28), 0 8px 16px -4px rgb(0 0 0 / 0.12);
+}
+
 .project-node.repo-intel-node {
-    background: linear-gradient(180deg, #fff8cc 0%, #fef3a4 100%);
+    background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
     border-color: #eab308;
-    box-shadow:
-        0 4px 10px -2px rgb(234 179 8 / 0.25),
-        0 2px 4px -2px rgb(0 0 0 / 0.1);
+    box-shadow: 0 4px 10px -2px rgb(234 179 8 / 0.22);
 }
 
 .dark .project-node.repo-intel-node {
     background: linear-gradient(180deg, rgb(61 47 10 / 0.9) 0%, rgb(82 63 13 / 0.92) 100%);
     border-color: #eab308;
     color: #f8fafc;
-    box-shadow:
-        0 8px 18px -6px rgb(234 179 8 / 0.35),
-        0 6px 10px -6px rgb(0 0 0 / 0.5);
 }
 
 .project-node.repo-intel-node .project-node-meta {
@@ -73,36 +78,10 @@
     color: #fde68a;
 }
 
-.project-node:hover {
-    box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1);
-    border-color: #6366f1;
-    /* Indigo-500 */
-    z-index: 20;
-}
-
-.project-node.selected {
-    border-color: #ec4899;
-    /* Pink-500 */
-    box-shadow: 0 0 0 2px rgba(236, 72, 153, 0.3);
-}
-
-.project-node.repo-intel-node:hover {
-    border-color: #d97706;
-    box-shadow:
-        0 12px 20px -6px rgb(234 179 8 / 0.35),
-        0 6px 10px -6px rgb(0 0 0 / 0.2);
-}
-
-.dark .project-node.repo-intel-node:hover {
-    border-color: #f59e0b;
-    box-shadow:
-        0 14px 24px -8px rgb(234 179 8 / 0.45),
-        0 8px 14px -8px rgb(0 0 0 / 0.55);
-}
-
 .project-node-title {
+    font-size: 0.875rem;
     font-weight: 600;
-    margin-bottom: 4px;
+    line-height: 1.25;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -115,97 +94,4 @@
 
 .dark .project-node-meta {
     color: #94a3b8;
-}
-
-/* Tooltip for commit content */
-.node-tooltip {
-    position: absolute;
-    top: 100%;
-    left: 50%;
-    transform: translateX(-50%);
-    margin-top: 10px;
-    width: 250px;
-    background: white;
-    color: #1e293b;
-    padding: 8px;
-    border-radius: 6px;
-    border: 1px solid #e2e8f0;
-    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
-    font-size: 0.75rem;
-    pointer-events: auto;
-    opacity: 0;
-    transition: opacity 0.2s;
-    z-index: 100;
-    max-height: 200px;
-    overflow-y: auto;
-    white-space: pre-wrap;
-    font-family: monospace;
-}
-
-.dark .node-tooltip {
-    background: #0f172a;
-    color: #e2e8f0;
-    border-color: #475569;
-}
-
-.project-node:hover .node-tooltip,
-.node-tooltip.persistent {
-    opacity: 1;
-}
-
-.node-tooltip.persistent {
-    width: 400px;
-    max-height: 400px;
-    z-index: 200;
-    box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -2px rgb(0 0 0 / 0.05);
-    border: 1px solid #475569;
-}
-
-/* Edges */
-.graph-svg-layer {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    z-index: 5;
-}
-
-.graph-edge {
-    stroke: #94a3b8;
-    stroke-width: 2px;
-    fill: none;
-    marker-end: url(#arrowhead);
-    transition: stroke 0.2s;
-}
-
-.graph-edge.potential {
-    stroke-dasharray: 5, 5;
-    stroke: #6366f1;
-    opacity: 0.7;
-}
-
-/* Controls */
-.modal-controls {
-    position: absolute;
-    top: 20px;
-    right: 20px;
-    display: flex;
-    gap: 10px;
-    z-index: 50;
-    background: white;
-    padding: 8px;
-    border-radius: 8px;
-    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
-}
-
-.dark .modal-controls {
-    background: #1e293b;
-    border: 1px solid #334155;
-}
-
-.modal-close {
-    position: absolute;
-    top: 72px;
-    right: 20px;
-    left: auto;
-    z-index: 50;
 }

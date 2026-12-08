@@ -516,6 +516,9 @@ export function AppModals() {
                 onCreateProject={async (name, content, open) => {
                     return await createNewProject(name, content, open);
                 }}
+                onRenameProject={async (projectId, newName) => {
+                    return await renameProject(projectId, newName);
+                }}
                 onSwitchRepository={async (repoPath) => {
                     await loadRepositoryByPath(repoPath);
                 }}
@@ -536,10 +539,6 @@ export function AppModals() {
                         const message = error instanceof Error ? error.message : 'Failed to delete project';
                         setErrorMessage(message);
                     }
-                }}
-                onNewProject={() => {
-                    setProjectsPanelStartInCreateMode(true);
-                    setShowProjectsPanel(true);
                 }}
                 onOpenRepoIntel={() => {
                     setShowRepoIntelModal(true);

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import clsx from 'clsx';
 
 export interface GraphContextMenuItem {
@@ -16,24 +16,46 @@ interface GraphContextMenuProps {
     y: number;
     minWidthClassName?: string;
     zIndexClassName?: string;
+    onClose?: () => void;
     items: GraphContextMenuItem[];
 }
 
 export function GraphContextMenu({
     x,
     y,
-    minWidthClassName = 'min-w-[140px]',
-    zIndexClassName = 'z-50',
+    minWidthClassName = 'min-w-[176px]',
+    zIndexClassName = 'z-[120]',
+    onClose,
     items,
 }: GraphContextMenuProps) {
+    const menuRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (!onClose) return;
+        const handleOutside = (e: MouseEvent) => {
+            if (!menuRef.current?.contains(e.target as Node)) {
+                onClose();
+            }
+        };
+        window.addEventListener('mousedown', handleOutside);
+        return () => window.removeEventListener('mousedown', handleOutside);
+    }, [onClose]);
+
+    const viewportW = typeof window !== 'undefined' ? window.innerWidth : 1280;
+    const viewportH = typeof window !== 'undefined' ? window.innerHeight : 800;
+    const clampedLeft = Math.max(8, Math.min(x, viewportW - 210));
+    const clampedTop = Math.max(8, Math.min(y, viewportH - Math.max(160, items.length * 36 + 24)));
+
     return (
         <div
+            ref={menuRef}
             className={clsx(
                 'fixed bg-white dark:bg-slate-800 rounded-lg shadow-xl border border-gray-200 dark:border-slate-700 py-1',
                 minWidthClassName,
                 zIndexClassName
             )}
-            style={{ left: x, top: y }}
+            style={{ left: clampedLeft, top: clampedTop }}
+            onMouseDown={(e) => e.stopPropagation()}
         >
             {items.map((item) => (
                 <React.Fragment key={item.key}>
@@ -41,6 +63,7 @@ export function GraphContextMenu({
                         <div className="border-t border-gray-100 dark:border-slate-700 my-1" />
                     )}
                     <button
+                        type="button"
                         className={clsx(
                             'w-full text-left px-3 py-1.5 text-sm transition-colors flex items-center gap-2',
                             item.tone === 'danger'
@@ -54,7 +77,7 @@ export function GraphContextMenu({
                         disabled={item.disabled}
                     >
                         {item.icon}
-                        {item.label}
+                        <span>{item.label}</span>
                     </button>
                 </React.Fragment>
             ))}
