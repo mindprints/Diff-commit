@@ -28,6 +28,44 @@ test("session key, fixed destinations, forget and provider errors", async (t) =>
   await assert.rejects(router.call("chat"), /Enter/);
   await assert.rejects(router.call("invalid"), /Unsupported/);
 });
+test("voice catalogues use dedicated routes and reject incompatible formats", async (t) => {
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "studio-audio-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const model = (id, type, format, voices = []) => ({
+    id,
+    output_modalities: [{
+      type,
+      supported_parameters: {
+        response_format: { values: [format] },
+        voice: { values: voices },
+      },
+    }],
+  });
+  const router = createRouter(dir, {}, async (url, opts) => {
+    if (url.endsWith("/key")) return Response.json({ data: {} });
+    assert.equal(opts.headers.Authorization, "Bearer fake-test");
+    if (url.endsWith("/audio/speech/models")) return Response.json({ data: [
+      model("read", "speech", "mp3", ["one", "two"]),
+      model("pcm", "speech", "pcm", ["other"]),
+      model("clone", "speech", "mp3"),
+    ] });
+    if (url.endsWith("/audio/transcriptions/models")) return Response.json({ data: [
+      model("hear", "transcription", "json"),
+    ] });
+    assert.ok(url.endsWith("/audio/speech"));
+    return Response.json({ error: { message: "Model retired does not exist. PRIVATE" } }, { status: 400 });
+  });
+  await router.call("connect", { key: "fake-test" });
+  assert.deepEqual(await router.call("audioModels"), {
+    speech: [{ id: "read", voices: ["one", "two"] }],
+    transcription: [{ id: "hear", voices: [] }],
+  });
+  await assert.rejects(router.call("speech", { model: "retired" }), (e) => {
+    assert.match(e.message, /Listen.*retired.*Model unavailable/);
+    assert.doesNotMatch(e.message, /PRIVATE/);
+    return true;
+  });
+});
 test("article workflow with simulated provider boundary", async (t) => {
   const b = await chromium.launch({
     executablePath: process.env.CHROME_PATH,
@@ -49,6 +87,17 @@ test("article workflow with simulated provider boundary", async (t) => {
           return [{ id: "test/editor", out: ["text"], input: ["text"] }];
         if (op === "status") return { connected: true };
         if (op === "connect") return true;
+        if (op === "audioModels") return {
+          speech: [
+            { id: "elevenlabs/eleven-flash-v2.5", voices: ["george", "alice"] },
+            { id: "alternate", voices: ["first", "second"] },
+          ],
+          transcription: [{ id: "openai/whisper-large-v3" }, { id: "hear" }],
+        };
+        if (op === "speech") {
+          window.readRequest = data;
+          return "AA==";
+        }
         calls.push(data);
         if (window.pause) await new Promise((r) => (window.finish = r));
         const r = replies.shift();
@@ -242,6 +291,41 @@ test("article workflow with simulated provider boundary", async (t) => {
     await p.fill("#ed", "New notes");
     await p.selectOption("#mode", "1");
     assert.equal(await p.inputValue("#ed"), "New notes");
+  });
+  await t.test("retired speech default migrates and voice choices follow the model", async () => {
+    await p.evaluate(() => {
+      config.tts = "openai/gpt-4o-mini-tts-2025-12-15";
+      config.voice = "alloy";
+      persist();
+    });
+    await p.getByText("Saved locally", { exact: true }).waitFor();
+    await p.reload();
+    await p.locator("#connection").filter({ hasText: "AI ·" }).waitFor();
+    await p.click("#connection");
+    await p.click("dialog summary");
+    await p.locator("#tts option[value=alternate]").waitFor({ state: "attached" });
+    assert.equal(await p.inputValue("#tts"), "elevenlabs/eleven-flash-v2.5");
+    assert.equal(await p.inputValue("#voice"), "george");
+    await p.selectOption("#tts", "alternate");
+    assert.deepEqual(await p.locator("#voice option").allTextContents(), ["first", "second"]);
+    await p.selectOption("#voice", "second");
+    await p.selectOption("#stt", "hear");
+    await p.getByText("Save and connect", { exact: true }).click();
+    await p.getByText("Saved locally", { exact: true }).waitFor();
+    await p.reload();
+    await p.locator("#connection").filter({ hasText: "AI ·" }).waitFor();
+    assert.deepEqual(await p.evaluate(() => [config.tts, config.voice, config.stt, config.model]),
+      ["alternate", "second", "hear", "test/editor"]);
+  });
+  await t.test("Send and speak releases the chat job before starting audio", async () => {
+    await p.evaluate(async () => {
+      window.Audio = class { async play() {} pause() {} };
+      replies.push({ text: "Spoken reply" });
+      await requestWork("chat", "Hello", true);
+    });
+    assert.deepEqual(await p.evaluate(() => window.readRequest), {
+      model: "alternate", voice: "second", input: "Spoken reply", response_format: "mp3",
+    });
   });
   assert.deepEqual(errors, []);
 });

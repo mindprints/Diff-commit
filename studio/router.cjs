@@ -1,5 +1,53 @@
 const fs = require("node:fs");
 const path = require("node:path");
+const base = "https://openrouter.ai/api/v1/";
+
+// The general chat catalogue omits dedicated speech and transcription models.
+async function audioModels(request, token) {
+  async function load(route, type, format) {
+    const res = await request(base + "audio/" + route + "/models", {
+      method: "GET",
+      headers: token ? { Authorization: "Bearer " + token } : {},
+      redirect: "error",
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) throw Error("OpenRouter " + res.status + " · Could not load voice models.");
+    const { data } = await res.json();
+    const models = [];
+    for (const model of data) {
+      const params = model.output_modalities?.find((m) => m.type === type)?.supported_parameters;
+      if (!params?.response_format?.values?.includes(format)) continue;
+      const voices = params.voice?.values ?? [];
+      if (type === "speech" && !voices.length) continue;
+      models.push({ id: model.id, voices });
+    }
+    return models.sort((a, b) => a.id.localeCompare(b.id));
+  }
+  const [speech, transcription] = await Promise.all([
+    load("speech", "speech", "mp3"),
+    load("transcriptions", "transcription", "json"),
+  ]);
+  return { speech, transcription };
+}
+
+async function audioError(res, op, model) {
+  const error = (await res.json().catch(() => null))?.error;
+  const msg = typeof error?.message === "string" ? error.message : "";
+  const speech = op === "speech";
+  // Avoid echoing provider payloads, which can include submitted text.
+  const reason = /does not exist|not found|invalid model|unknown model/i.test(msg)
+    ? "Model unavailable. Choose a new model in AI settings."
+    : speech && /voice/i.test(msg)
+      ? "Choose a voice supported by this speech model in AI settings."
+      : /length|too long|too large/i.test(msg)
+        ? "Try a shorter " + (speech ? "passage." : "recording.")
+        : speech
+          ? "Check the speech model, voice and MP3 support in AI settings."
+          : "Check the transcription model and recording language in AI settings.";
+  return Error("OpenRouter " + res.status + " · " +
+    (speech ? "Listen" : "Transcription") + " (" + model + ") · " + reason);
+}
+
 function createRouter(directory, vault, request = fetch) {
   const keyFile = path.join(directory, "router-key.bin");
   let secret = "",
@@ -13,6 +61,7 @@ function createRouter(directory, vault, request = fetch) {
   async function call(op, data = {}) {
     if (op === "status")
       return { connected: Boolean(secret), remembered: fs.existsSync(keyFile) };
+    if (op === "audioModels") return audioModels(request, secret);
     if (op === "forget") {
       cancel();
       secret = "";
@@ -36,7 +85,7 @@ function createRouter(directory, vault, request = fetch) {
     try {
       const post = op !== "models" && op !== "connect";
       const res = await request(
-        "https://openrouter.ai/api/v1/" + endpoint[op],
+        base + endpoint[op],
         {
           method: post ? "POST" : "GET",
           headers: {
@@ -49,6 +98,8 @@ function createRouter(directory, vault, request = fetch) {
           signal: controller.signal,
         },
       );
+      if ([400, 404, 422].includes(res.status) && (op === "speech" || op === "transcribe"))
+        throw await audioError(res, op, data.model);
       if (!res.ok)
         throw Error(
           "OpenRouter " +

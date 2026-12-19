@@ -1,10 +1,10 @@
 // Functions here run in the sandboxed renderer. Credentials go to Electron only.
 const bridge = window.studioAI;
+const defaultSpeech = { tts: "elevenlabs/eleven-flash-v2.5", voice: "george" };
 let config = {
   model: "",
   image: "",
-  voice: "alloy",
-  tts: "openai/gpt-4o-mini-tts-2025-12-15",
+  ...defaultSpeech,
   stt: "openai/whisper-large-v3",
   note: "",
   custom: [],
@@ -85,6 +85,52 @@ function field(p, label, id, value = "", type = "text") {
   e.autocomplete = "off";
   return e;
 }
+function voiceSettings(p) {
+  const adv = add(p, "details", "");
+  add(adv, "summary", "Voice models and voice name");
+  function select(label, id) {
+    const field = add(add(adv, "label", label, "field"), "select", "");
+    field.id = id;
+    field.add(new Option(config[id], config[id]));
+    return field;
+  }
+  const tts = select("Speech model · Listen", "tts"),
+    voice = select("Voice", "voice"),
+    stt = select("Transcription model · Dictate and Talk", "stt");
+  const hint = add(adv, "small", "");
+  function options(field, values, keepSaved = true) {
+    const current = field.value;
+    field.replaceChildren();
+    if (keepSaved && current && !values.includes(current)) {
+      const saved = new Option(current + " (unavailable)", current, true, true);
+      saved.disabled = true;
+      field.add(saved);
+    }
+    for (const value of values) field.add(new Option(value, value));
+    if (values.includes(current)) field.value = current;
+  }
+  let loading = false;
+  adv.ontoggle = async () => {
+    if (!adv.open || loading || tts.onchange) return;
+    loading = true;
+    hint.textContent = "Loading voice models from OpenRouter…";
+    try {
+      const { speech, transcription } = await bridge.call("audioModels");
+      if (!p.contains(adv)) return;
+      options(tts, speech.map((m) => m.id));
+      options(stt, transcription.map((m) => m.id));
+      const voices = () => speech.find((m) => m.id === tts.value)?.voices ?? [];
+      options(voice, voices());
+      tts.onchange = () => options(voice, voices(), false);
+      hint.textContent = "Listen uses MP3. Choose a voice from the selected model’s list.";
+    } catch {
+      hint.textContent = "Could not load voice models. Close and reopen this section to retry.";
+    } finally {
+      loading = false;
+    }
+  };
+  return { tts, voice, stt };
+}
 function settings() {
   const p = dialog("AI settings");
   add(
@@ -151,11 +197,7 @@ function settings() {
     }
   }
   btn(p, "Load available models", refresh);
-  const adv = add(p, "details", "");
-  add(adv, "summary", "Voice models and voice name");
-  const tts = field(adv, "Speech model", "tts", config.tts),
-    voice = field(adv, "Voice", "voice", config.voice),
-    stt = field(adv, "Transcription model", "stt", config.stt);
+  const { tts, voice, stt } = voiceSettings(p);
   const buttons = add(p, "div", "", "row");
   btn(
     buttons,
@@ -419,6 +461,7 @@ async function requestWork(kind, q, read = false, web = false) {
       ? thread.messages.filter((m) => !m[0] && m[2]).at(-1)?.[1]
       : "";
   const task = (job = { cancelled: false });
+  let spokenReply;
   $("cancelAI").hidden = false;
   const history =
     kind === "chat"
@@ -516,7 +559,7 @@ async function requestWork(kind, q, read = false, web = false) {
         )
           $("ask").value = "";
         appendTo(thread, q, answer + note, res.model || model);
-        if (read && current === threads.indexOf(thread)) speak(answer);
+        if (read && thread === threads[current]) spokenReply = answer;
         return tell(
           "Feedback added to " + thread.name + " · manuscript unchanged.",
         );
@@ -546,6 +589,8 @@ async function requestWork(kind, q, read = false, web = false) {
   } finally {
     job = null;
     $("cancelAI").hidden = true;
+    // Playback owns its own job and must start after releasing the chat job.
+    if (spokenReply) readVoice(spokenReply);
   }
 }
 function validImage(data) {
@@ -611,11 +656,15 @@ async function readVoice(t) {
     $("speak").textContent = "Stop";
     tell("Reading up to 4,000 characters.");
   } catch (e) {
-    tell(e.message);
+    stopAudio();
+    tell(voiceError(e));
   } finally {
     job = null;
     $("cancelAI").hidden = true;
   }
+}
+function voiceError(error) {
+  return error.message.replace(/^Error invoking remote method 'studio:request': (Error: )?/, "");
 }
 async function wav(blob) {
   const ctx = new AudioContext();
@@ -719,7 +768,7 @@ async function dictate(button, input, talk) {
             if (thread === threads[current]) send(true);
           }, 0);
       } catch (e) {
-        tell(e.message);
+        tell(voiceError(e));
       } finally {
         job = null;
         $("cancelAI").hidden = true;
@@ -793,4 +842,9 @@ async function resumeAI(saved) {
       tell(e.message);
     }
   rebuild(saved);
+  if (config.tts === "openai/gpt-4o-mini-tts-2025-12-15") {
+    Object.assign(config, defaultSpeech);
+    tell("The previous speech model is unavailable. Listen now uses ElevenLabs Flash v2.5 · George. Change it in AI settings.");
+    persist();
+  }
 }
