@@ -26,6 +26,33 @@ test("Studio isolated trial", async (t) => {
       () => document.querySelector("#state").textContent === "Saved locally",
     );
   let p = await open();
+  await t.test(
+    "Editor split button persists and runs with Prompt hidden",
+    async () => {
+      await p.fill("#instruction", "leave my free-form text alone");
+      await p.click("#presets button:first-child");
+      await p.click("#choosePrompt");
+      await p.keyboard.press("Escape");
+      assert.equal(await p.isVisible("#promptChoices"), false);
+      await p.click("#choosePrompt");
+      await p.click('#promptChoices button:text("Shorten")');
+      assert.equal(await p.textContent("#which"), "1 / 10");
+      await saved(p);
+      await p.reload();
+      await saved(p);
+      assert.equal(await p.textContent("#executePrompt"), "Shorten");
+      await p.click("#executePrompt");
+      assert.equal(await p.isVisible("#promptPanel"), false);
+      assert.equal(await p.isVisible("#review"), true);
+      assert.equal(await p.textContent("#which"), "1 / 2");
+      assert.equal(
+        await p.inputValue("#instruction"),
+        "leave my free-form text alone",
+      );
+      await p.click("#undo");
+      await p.click("#presets button:last-child");
+    },
+  );
   await t.test("multiple passages constrain suggestions", async () => {
     await p.evaluate(() => {
       ed.setSelectionRange(
@@ -36,8 +63,9 @@ test("Studio isolated trial", async (t) => {
       ed.setSelectionRange(text.indexOf("one book a week"), text.length);
       counts();
     });
-    await p.getByText("Sample edits", { exact: true }).click();
-    await p.click("#run");
+    await p.click("#choosePrompt");
+    await p.getByText("Polish", { exact: true }).click();
+    await p.click("#executePrompt");
     assert.equal(await p.textContent("#which"), "1 / 2");
     await p.click("#allNew");
     assert.match(await p.inputValue("#ed"), /the station/);
@@ -94,20 +122,16 @@ test("Studio isolated trial", async (t) => {
   await t.test("import D&C copy and old commits", async () => {
     await p.click("#import");
     const files = p.locator("#body input");
-    await files
-      .first()
-      .setInputFiles({
-        name: "content.md",
-        mimeType: "text/plain",
-        buffer: Buffer.from("New copy"),
-      });
-    await files
-      .last()
-      .setInputFiles({
-        name: "commits.json",
-        mimeType: "application/json",
-        buffer: Buffer.from('[{"commitNumber":1,"content":"Early version"}]'),
-      });
+    await files.first().setInputFiles({
+      name: "content.md",
+      mimeType: "text/plain",
+      buffer: Buffer.from("New copy"),
+    });
+    await files.last().setInputFiles({
+      name: "commits.json",
+      mimeType: "application/json",
+      buffer: Buffer.from('[{"commitNumber":1,"content":"Early version"}]'),
+    });
     await p.click("#body button");
     await p.waitForSelector("#modal", { state: "hidden" });
     await saved(p);
