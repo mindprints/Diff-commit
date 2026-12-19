@@ -1,0 +1,1938 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><title>Studio · Local trial</title
+  ><meta name="viewport" content="width=device-width,initial-scale=1" /><meta
+    name="color-scheme"
+    content="only light"
+  />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #182a42;
+      background: #e6edf4;
+      font: 15px/1.45 system-ui;
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      min-height: 600px;
+    }
+    button,
+    input,
+    textarea,
+    select {
+      font: inherit;
+      color: inherit;
+      accent-color: #3053b2;
+    }
+    button,
+    select {
+      cursor: pointer;
+      padding: 6px 10px;
+      border: 1px solid #d2ddea;
+      border-radius: 7px;
+      background: white;
+      font-size: 14px;
+      font-weight: 550;
+      white-space: nowrap;
+    }
+    button:hover,
+    select:hover {
+      background: #edf4ff;
+      border-color: #94b1d6;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    button.on,
+    .primary {
+      color: white;
+      background: #3455b6;
+      border-color: #3455b6;
+    }
+    button:focus-visible,
+    select:focus-visible,
+    textarea:focus {
+      outline: 2px solid #6087f1;
+      outline-offset: -2px;
+    }
+    header,
+    .row,
+    footer,
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    header {
+      background: #172a46;
+      color: white;
+      padding: 10px 16px;
+      gap: 12px;
+    }
+    header strong {
+      font-size: 18px;
+      letter-spacing: -0.6px;
+    }
+    header i {
+      font-style: normal;
+      color: #8ce4d0;
+    }
+    header button {
+      background: transparent;
+      color: #dae6fa;
+      border-color: transparent;
+    }
+    header button.on,
+    header button:hover {
+      background: #fff;
+      color: #173151;
+    }
+    header select {
+      background: #293e5b;
+      color: white;
+      border: 0;
+    }
+    header select:hover {
+      background: #365171;
+    }
+    .space {
+      flex: 1;
+    }
+    small,
+    footer,
+    label {
+      font-size: 13px;
+      color: #51667e;
+    }
+    header small {
+      color: #ccdaee;
+    }
+    main,
+    .col {
+      display: flex;
+      min-width: 0;
+      min-height: 0;
+    }
+    main {
+      flex: 1;
+      padding: 10px 12px 0;
+    }
+    .col {
+      flex-direction: column;
+      flex: 1;
+    }
+    .grip {
+      flex: 0 0 11px;
+      cursor: row-resize;
+      touch-action: none;
+      display: grid;
+      place-items: center;
+    }
+    .grip:before {
+      content: "";
+      width: 38px;
+      height: 4px;
+      background: #a5b7cd;
+      border-radius: 4px;
+    }
+    #vertical {
+      cursor: col-resize;
+    }
+    #vertical:before {
+      height: 38px;
+      width: 4px;
+    }
+    .grip:hover:before {
+      background: #365fc3;
+    }
+    section {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+      min-width: 0;
+      background: #fff;
+      border-radius: 11px;
+      box-shadow: 0 1px 5px #1e395420;
+      overflow: auto;
+    }
+    .row {
+      padding: 7px 11px;
+      border-bottom: 1px solid #e1e8f0;
+    }
+    .head {
+      background: #f8fafd;
+      min-height: 48px;
+    }
+    .head b {
+      letter-spacing: -0.3px;
+    }
+    .head b:before {
+      content: "";
+      display: inline-block;
+      width: 4px;
+      height: 14px;
+      background: #4267cf;
+      margin-right: 8px;
+      border-radius: 3px;
+      vertical-align: -1px;
+    }
+    .bottom b:before {
+      background: #0b8476;
+    }
+    .flat,
+    .tools button {
+      background: transparent;
+      border: 0;
+      padding: 4px 7px;
+    }
+    .flat:hover,
+    .tools button:hover {
+      background: #e2ebfb;
+    }
+    .flat {
+      font-size: 18px;
+    }
+    .tools {
+      gap: 3px;
+    }
+    .tools button.on {
+      background: #e0eaff;
+      color: #224bbc;
+    }
+    textarea {
+      resize: none;
+      display: block;
+      width: 100%;
+      background: #fff;
+      color: #101c2c;
+      border: 0;
+      caret-color: #1949ca;
+      padding: 12px 16px;
+      flex: 1;
+      min-height: 56px;
+    }
+    ::selection {
+      background: #21499c;
+      color: white;
+    }
+    #ed {
+      font:
+        17px/1.65 Consolas,
+        monospace;
+      padding: 18px 5%;
+      max-width: 950px;
+      align-self: center;
+      min-height: 115px;
+    }
+    #ed::placeholder,
+    textarea::placeholder {
+      color: #66768b;
+    }
+    .scroll {
+      overflow: auto;
+      min-height: 90px;
+      flex: 1;
+      padding: 12px 16px;
+    }
+    article {
+      font:
+        19px/1.58 Georgia,
+        serif;
+      overflow-wrap: anywhere;
+      max-width: 850px;
+      margin: auto;
+    }
+    article h1 {
+      font-size: 1.75em;
+      line-height: 1.15;
+    }
+    article > :first-child {
+      margin-top: 5px;
+    }
+    article span:hover {
+      background: #ffedab;
+      cursor: text;
+    }
+    blockquote {
+      border-left: 3px solid #6481cf;
+      padding-left: 14px;
+      margin: 12px 0;
+      font-style: italic;
+    }
+    .choice {
+      width: 100%;
+      display: block;
+      text-align: left;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font: 17px/1.4 Georgia;
+      padding: 9px 13px;
+      margin: 5px 0;
+    }
+    .choice b {
+      font: 600 13px system-ui;
+      display: block;
+      margin-bottom: 3px;
+    }
+    .orig b {
+      color: #224b9d;
+    }
+    .alt b {
+      color: #006950;
+    }
+    .orig.used {
+      background: #e6efff;
+      border-color: #89abe6;
+    }
+    .alt.used {
+      background: #ddf6ee;
+      border-color: #7dcab4;
+    }
+    .choice s {
+      color: #53647a;
+    }
+    .voice {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #e3f6f1;
+      color: #075e56;
+      border-color: #a1dbcd;
+    }
+    .voice.live {
+      background: #a52a38;
+      color: white;
+    }
+    .voice svg {
+      width: 16px;
+      height: 18px;
+    }
+    .send {
+      padding: 9px 12px;
+      border-top: 1px solid #e0e9f1;
+      border-bottom: 0;
+    }
+    .send textarea {
+      border: 1px solid #bccfe0;
+      border-radius: 8px;
+      min-height: 40px;
+      height: 42px;
+      padding: 8px;
+      min-width: 100px;
+    }
+    #log {
+      padding: 10px 14px;
+      min-height: 68px;
+    }
+    .msg {
+      margin: 0 0 11px;
+      max-width: 95%;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .mine {
+      background: #eaf1ff;
+      padding: 7px 12px;
+      border-radius: 10px;
+      margin-left: auto;
+      width: fit-content;
+    }
+    .msg strong {
+      display: block;
+      color: #12695e;
+      font-size: 12px;
+      margin-bottom: 2px;
+    }
+    #thread {
+      max-width: 180px;
+    }
+    footer {
+      padding: 6px 14px;
+    }
+    footer button {
+      padding: 2px 6px;
+      font-size: 12px;
+    }
+    #status {
+      flex: 1;
+    }
+    dialog {
+      border: none;
+      border-radius: 14px;
+      color: #14243b;
+      max-width: min(620px, 95vw);
+      padding: 22px;
+    }
+    dialog::backdrop {
+      background: #10244488;
+    }
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    summary {
+      cursor: pointer;
+      padding: 7px;
+    }
+    img {
+      max-width: 100%;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 850px) {
+      body {
+        height: auto;
+      }
+      main {
+        display: block;
+      }
+      .grip {
+        display: none;
+      }
+      section {
+        flex: none !important;
+        height: 450px;
+        margin-bottom: 12px;
+      }
+      .bottom {
+        height: 330px;
+      }
+      header {
+        gap: 3px;
+        padding: 8px;
+      }
+      header button {
+        padding: 6px;
+      }
+      .col {
+        display: contents;
+      }
+      small {
+        font-size: 12px;
+      }
+    }
+
+    dialog input {
+      padding: 10px;
+      border: 1px solid #8795ae;
+      max-width: 100%;
+      margin: 7px;
+      border-radius: 6px;
+    }
+    body.night {
+      color-scheme: dark;
+      background: #0e1726;
+      color: #edf2ff;
+    }
+    .night section,
+    .night textarea,
+    .night dialog,
+    .night input {
+      background: #192639;
+      color: #eff4ff;
+      caret-color: #96d7ff;
+    }
+    .night .head,
+    .night header,
+    .night button,
+    .night select {
+      background: #23344b;
+      color: #eff4ff;
+    }
+    .night button,
+    .night select,
+    .night .row,
+    .night .send textarea {
+      border-color: #405371;
+    }
+    .night small,
+    .night label,
+    .night footer,
+    .night textarea::placeholder,
+    .night #ed::placeholder,
+    .night .choice s {
+      color: #c1d1e4;
+    }
+    .night .mine,
+    .night button:hover,
+    .night button.on,
+    .night .primary {
+      background: #354f89;
+      color: white;
+    }
+    .night .orig.used {
+      background: #203f72;
+    }
+    .night .alt.used {
+      background: #164838;
+    }
+    .night .orig b {
+      color: #a9d2ff;
+    }
+    .night .alt b,
+    .night .msg strong {
+      color: #9eefd9;
+    }
+    .night article span:hover {
+      color: #13202d;
+    }
+    .night .voice.live {
+      background: #a52a38;
+    }
+
+    #body select {
+      max-width: 210px;
+    }
+    .comparison {
+      max-height: 38vh;
+      overflow: auto;
+    }
+    .comparison ins,
+    .comparison del {
+      display: block;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      padding: 8px;
+      color: #123048;
+      background: #dcf6ec;
+    }
+    .comparison del {
+      background: #ffdfdf;
+    }
+    @media (min-width: 851px) and (max-width: 1100px) {
+      header {
+        gap: 4px;
+        padding: 6px;
+      }
+      header button,
+      header select {
+        font-size: 13px;
+        padding: 5px;
+      }
+      .head {
+        gap: 3px;
+        padding: 6px;
+      }
+      button,
+      select {
+        font-size: 13px;
+        padding: 6px;
+      }
+      .row {
+        gap: 4px;
+      }
+    }
+  </style>
+  <header>
+    <strong>Studio <i>0.1</i></strong
+    ><span class="space"></span>
+    <nav id="presets"></nav>
+    <span class="space"></span><small id="state">Opening…</small
+    ><button id="import">Import</button><button id="export">Export</button
+    ><button id="theme">Light / dark</button
+    ><select id="lang" aria-label="Voice language">
+      <option value="en-GB">English UK</option>
+      <option value="en-US">English US</option>
+      <option value="sv-SE">Svenska</option></select
+    ><button id="help">Help</button>
+  </header>
+  <main id="workspace">
+    <div class="col" id="left">
+      <section id="editor">
+        <div class="row head">
+          <b>Editor</b><span class="space"></span
+          ><button id="fmt">Format</button
+          ><button id="save" class="primary">Commit</button
+          ><button id="hist" title="Show version history"></button>
+        </div>
+        <div class="row tools" id="bar"></div>
+        <textarea id="ed" aria-label="Manuscript" spellcheck="false"></textarea>
+        <div class="row">
+          <small id="count"></small><span class="space"></span
+          ><small id="scope"></small
+          ><button id="clearSel">Clear selection</button>
+        </div>
+      </section>
+      <div class="grip" id="leftGrip" title="Resize editor and prompt"></div>
+      <section class="bottom" id="promptPanel">
+        <div class="row head">
+          <b>Prompt</b><span class="space"></span><small id="target"></small
+          ><button class="voice" id="dict">Dictate</button>
+        </div>
+        <div class="row tools" id="quick"></div>
+        <textarea
+          id="instruction"
+          aria-label="Editing instruction"
+          placeholder="Type or dictate an instruction, or choose a preset…"
+        ></textarea>
+        <div class="row send">
+          <small>Sample rules · review before applying</small
+          ><span class="space"></span
+          ><button class="primary" id="run">Propose edits ↗</button>
+        </div>
+      </section>
+    </div>
+    <div class="grip" id="vertical" title="Resize columns"></div>
+    <div class="col" id="right">
+      <section id="review">
+        <div class="row head">
+          <b>Review</b><span class="space"></span>
+          <nav id="tabs"></nav>
+        </div>
+        <div id="diffTools" class="row">
+          <select id="mode" title="Default for undecided edits">
+            <option value="0">Author-first</option>
+            <option value="1">AI-first</option></select
+          ><select id="level" aria-label="Review unit">
+            <option>Word</option>
+            <option>Sentence</option>
+            <option>Paragraph</option></select
+          ><span class="space"></span><button id="undo">Undo</button
+          ><button id="previous" aria-label="Previous change">←</button
+          ><small id="which"></small
+          ><button id="next" aria-label="Next change">→</button>
+        </div>
+        <div class="scroll" id="diff"></div>
+        <div class="row" id="actions">
+          <button id="locate">Find in editor</button><span class="space"></span
+          ><button id="allOld">All original</button
+          ><button id="allNew">All AI</button>
+        </div>
+        <div class="scroll" id="preview" hidden>
+          <article id="paper"></article>
+        </div>
+        <div id="pvTools" class="row" hidden>
+          <small>Double-click a word to edit it on the left.</small
+          ><span class="space"></span
+          ><label
+            ><input id="sync" type="checkbox" checked /> Sync scroll</label
+          >
+        </div>
+        <div class="scroll" id="images" hidden>
+          <p>Choose an illustration to view alongside the draft.</p>
+          <input
+            type="file"
+            id="file"
+            accept="image/png,image/jpeg,image/webp"
+          />
+          <p><img id="art" alt="" hidden /></p>
+        </div>
+      </section>
+      <div
+        class="grip"
+        id="rightGrip"
+        title="Resize review and conversation"
+      ></div>
+      <section id="chat" class="bottom">
+        <div class="row head">
+          <b>Conversation</b><span class="space"></span
+          ><select id="thread" aria-label="Conversation"></select
+          ><button id="plus" title="New conversation">＋</button
+          ><button id="speak" title="Read or stop last reply">Listen</button>
+        </div>
+        <div class="scroll" id="log" aria-live="polite"></div>
+        <div class="row send">
+          <button id="talk" class="voice">Talk</button
+          ><textarea
+            id="ask"
+            rows="1"
+            placeholder="Ask a follow-up…"
+            aria-label="Conversation message"
+          ></textarea
+          ><button class="primary" id="send">Send</button>
+        </div>
+        <div class="row tools">
+          <small>Simulated replies</small><span class="space"></span
+          ><label
+            ><input id="auto" type="checkbox" /> Send &amp; speak after
+            dictation</label
+          >
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer>
+    <span id="status" role="status"
+      >Try choosing a different wording in Review. Local trial · AI replies and
+      editing rules are simulated.</span
+    >
+    <nav id="hiddenPanels"></nav>
+  </footer>
+  <dialog id="modal">
+    <div class="row">
+      <b id="title"></b><span class="space"></span
+      ><button id="closeDlg">Close</button>
+    </div>
+    <div id="body"></div>
+  </dialog>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const data = [
+      [
+        ["Every Thursday I miss the train."],
+        ["There is ", ["a good reason", "an explanation"], " for this."],
+      ],
+      [
+        [
+          "The ",
+          ["bookseler", "bookseller"],
+          " at ",
+          ["the station", "our station"],
+          " knows what I ",
+          ["like", "enjoy reading"],
+          ".",
+        ],
+      ],
+      [
+        ["I ", ["never ask", "rarely ask"], " for a recommendation."],
+        ["He leaves a book beside the till."],
+        [["I miss the train.", "By then the train has gone."]],
+      ],
+      [
+        [
+          "I have ",
+          ["no idea", "little sense of"],
+          " what the journey ",
+          ["ought to", "should"],
+          " cost.",
+        ],
+        [
+          "I have ",
+          ["a pretty good idea", "a fair idea"],
+          " what the delay costs.",
+        ],
+      ],
+      [["It is ", ["one book a week", "the price of a book each week"], "."]],
+    ];
+    const changes = [],
+      sentences = [],
+      paragraphs = [];
+    data.forEach((p, i) => {
+      let para = [];
+      p.forEach((s) => {
+        let row = s.map((t) => {
+          if (typeof t === "string") return t;
+          let item = { v: t, id: changes.length, p: i };
+          changes.push(item);
+          return item;
+        });
+        sentences.push(row);
+        if (para.length) para.push(" ");
+        para.push(...row);
+      });
+      paragraphs.push(para);
+    });
+    const ed = $("ed"),
+      tell = (t) => ($("status").textContent = t);
+    function add(p, tag, txt, c = "") {
+      let e = document.createElement(tag);
+      e.className = c;
+      e.textContent = txt;
+      p.append(e);
+      return e;
+    }
+    function btn(p, t, f, c = "") {
+      let b = add(p, "button", t, c);
+      b.onclick = f;
+      return b;
+    }
+    function dialog(title, t = "") {
+      $("title").textContent = title;
+      $("body").textContent = t;
+      $("modal").showModal();
+      return $("body");
+    }
+    $("closeDlg").onclick = () => $("modal").close();
+    $("help").onclick = () =>
+      dialog(
+        "Trying the studio",
+        "Use the five presets or drag the dividers. Double arrow maximises a panel. Restore collapsed panels from the footer. Select a passage, then Ctrl-drag another to add it. Hover over the selection count to check the passages. Formatting applies to the current selection. Run a preset to start a new review of the current draft. Manual changes retire overlapping suggestions. Commit names a local version. Use Export to keep an independent Markdown file. Use Preview to jump to a word. Conversations have separate message histories. Speech recognition depends on browser permissions and may use an online service. No live AI is connected. This trial uses a single local workspace. No Drive sync.",
+      );
+    let speech = null,
+      reader = window.speechSynthesis;
+    const panels = ["editor", "review", "promptPanel", "chat"].map($),
+      layouts = {
+        Write: "0",
+        Edit: "012",
+        Research: "03",
+        Proofread: "01",
+        Studio: "0123",
+      };
+    let preset = "Studio",
+      shown,
+      max = -1,
+      dims = {},
+      drag = null;
+    try {
+      dims = JSON.parse(localStorage.getItem("dcTrialSizes") || "{}");
+    } catch {}
+    function layout() {
+      let v = panels.map((p, i) =>
+          max < 0 ? shown.includes(String(i)) : i === max,
+        ),
+        D = dims[preset] || [0.5, 0.62, 0.56],
+        l = v[0] || v[2],
+        r = v[1] || v[3];
+      if (
+        speech &&
+        ((!v[2] && $("dict").classList.contains("live")) ||
+          (!v[3] && $("talk").classList.contains("live")))
+      )
+        cancelVoice();
+      $("left").hidden = !l;
+      $("right").hidden = !r;
+      $("vertical").hidden = !(l && r);
+      $("left").style.flex =
+        l && r ? "0 0 calc(" + 100 * D[0] + "% - 5px)" : "1";
+      $("hiddenPanels").replaceChildren();
+      panels.forEach((p, i) => {
+        p.hidden = !v[i];
+        p.querySelector(".zoom").textContent = max === i ? "↙" : "↗";
+        if (!v[i])
+          btn($("hiddenPanels"), "+ " + p.querySelector("b").textContent, () =>
+            reveal(i),
+          );
+      });
+      for (let i of [0, 1]) {
+        let both = v[i] && v[i + 2];
+        $(i ? "rightGrip" : "leftGrip").hidden = !both;
+        panels[i].style.flex = both
+          ? "0 0 calc(" + D[i + 1] * 100 + "% - 5px)"
+          : "1";
+      }
+      for (let b of $("presets").children)
+        b.classList.toggle(
+          "on",
+          b.textContent === preset && shown === layouts[preset] && max < 0,
+        );
+    }
+    function reveal(i) {
+      max = -1;
+      if (!shown.includes(String(i))) shown += i;
+      layout();
+    }
+    for (let k in layouts)
+      btn($("presets"), k, () => {
+        preset = k;
+        shown = layouts[k];
+        max = -1;
+        layout();
+        if (k === "Proofread") tab(1);
+      });
+    panels.forEach((p, i) => {
+      let h = p.querySelector(".head");
+      btn(
+        h,
+        "↗",
+        () => {
+          max = max === i ? -1 : i;
+          layout();
+        },
+        "flat zoom",
+      ).title = "Maximise or restore";
+      btn(
+        h,
+        "−",
+        () => {
+          max = -1;
+          if (shown.length > 1) shown = shown.replace(i, "");
+          else tell("Keep at least one panel open.");
+          layout();
+        },
+        "flat",
+      ).title = "Collapse";
+    });
+    shown = layouts.Studio;
+    layout();
+    ["vertical", "leftGrip", "rightGrip"].forEach((id, i) => {
+      $(id).onpointerdown = (e) => {
+        e.preventDefault();
+        drag = i;
+        $(id).setPointerCapture(e.pointerId);
+      };
+      $(id).onpointermove = (e) => {
+        if (i !== drag) return;
+        let r = $(
+            i === 0 ? "workspace" : i === 1 ? "left" : "right",
+          ).getBoundingClientRect(),
+          D = (dims[preset] ??= [0.5, 0.62, 0.56]);
+        D[i] = Math.max(
+          0.24,
+          Math.min(
+            0.76,
+            i ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width,
+          ),
+        );
+        layout();
+      };
+      $(id).onlostpointercapture = () => {
+        drag = null;
+        try {
+          localStorage.setItem("dcTrialSizes", JSON.stringify(dims));
+        } catch {}
+      };
+    });
+    let text = "# The last bookshop on the line",
+      edits = [],
+      pos = 0,
+      mode = 0,
+      stack = [],
+      versions = [],
+      view = 0;
+    for (let para of paragraphs) {
+      text += "\n\n";
+      for (let t of para) {
+        if (typeof t === "string") text += t;
+        else {
+          edits.push({ start: text.length, v: t.v, choice: null });
+          text += t.v[0];
+        }
+      }
+    }
+
+    function remember() {
+      stack.push(JSON.stringify({ text, edits, mode, pos }));
+      if (stack.length > 120) stack.shift();
+    }
+    const val = (e) => e.v[e.choice ?? mode];
+    function modify(s) {
+      if (text === s) return;
+      let a = 0,
+        b = 0,
+        m = Math.min(text.length, s.length);
+      while (a < m && text[a] === s[a]) a++;
+      while (b < m - a && text.at(-1 - b) === s.at(-1 - b)) b++;
+      let end = text.length - b,
+        delta = s.length - text.length;
+      edits = edits.filter((e) => {
+        if (e.start >= end) {
+          e.start += delta;
+          return true;
+        }
+        return e.start + val(e).length <= a;
+      });
+      text = s;
+    }
+    function groups() {
+      let all = [],
+        k = $("level").selectedIndex;
+      for (let e of edits) {
+        let a = e.start,
+          b = a + val(e).length;
+        if (k) {
+          let sep = k === 1 ? /[.!?\n]/ : /\n/;
+          while (a && !sep.test(text[a - 1])) a--;
+          while (a < e.start && /\s/.test(text[a])) a++;
+          if (k === 2 || !sep.test(text[b - 1])) {
+            while (b < text.length && !sep.test(text[b])) b++;
+            if (b < text.length && text[b] !== "\n") b++;
+          }
+        }
+        if (all.length && all.at(-1).b > e.start) {
+          all.at(-1).items.push(e);
+          all.at(-1).b = Math.max(b, all.at(-1).b);
+        } else all.push({ a, b, items: [e] });
+      }
+      return all;
+    }
+    function choose(items, v, newMode = mode) {
+      if (items.length > 1 || mode !== newMode)
+        checkpoint("Before grouped edit");
+      remember();
+      let out = "",
+        a = 0;
+      for (let e of edits) {
+        out += text.slice(a, e.start);
+        a = e.start + val(e).length;
+        e.start = out.length;
+        if (items.includes(e)) e.choice = v;
+        out += e.v[e.choice ?? newMode];
+      }
+      text = out + text.slice(a);
+      mode = newMode;
+      paint();
+      tell("Draft updated. Undo restores the previous decision.");
+    }
+    let extras = [];
+    function ranges() {
+      const parts = extras.slice();
+      if (ed.selectionStart !== ed.selectionEnd)
+        parts.push([ed.selectionStart, ed.selectionEnd]);
+      let merged = [];
+      for (let [a, b] of parts.sort((p, q) => p[0] - q[0])) {
+        if (merged.length && merged.at(-1)[1] >= a)
+          merged.at(-1)[1] = Math.max(merged.at(-1)[1], b);
+        else merged.push([a, b]);
+      }
+      return merged;
+    }
+    function counts() {
+      const parts = ranges(),
+        n = parts.reduce((s, [a, b]) => s + b - a, 0);
+      $("count").textContent = (text.match(/\S+/g) || []).length + " words";
+      $("scope").textContent = $("target").textContent = n
+        ? parts.length > 1
+          ? parts.length + " selections"
+          : n + " characters selected"
+        : "Entire draft";
+      $("scope").title = $("target").title = parts
+        .map(([a, b]) => text.slice(a, b))
+        .join("\n…\n");
+      $("clearSel").hidden = !n;
+    }
+    ed.onmousedown = (e) => {
+      if (e.ctrlKey || e.metaKey) extras = ranges();
+      else extras = [];
+    };
+    ed.onselect = ed.onkeyup = ed.onclick = counts;
+    $("clearSel").onclick = () => {
+      extras = [];
+      ed.setSelectionRange(0, 0);
+      counts();
+    };
+    function paint() {
+      if (ed.value !== text) {
+        extras = [];
+        let y = ed.scrollTop;
+        ed.value = text;
+        ed.scrollTop = y;
+        ed.setSelectionRange(0, 0);
+      }
+      counts();
+      $("hist").textContent = "↶ " + versions.length;
+      $("mode").value = mode;
+      $("undo").disabled = !stack.length;
+      let all = groups(),
+        d = $("diff");
+      pos = Math.max(0, Math.min(pos, all.length - 1));
+      d.replaceChildren();
+      d.scrollTop = 0;
+      for (let id of ["previous", "next", "locate", "allOld", "allNew"])
+        $(id).disabled = !all.length;
+      $("which").textContent = all.length
+        ? pos + 1 + " / " + all.length
+        : "0 / 0";
+      if (all.length) {
+        let g = all[pos];
+        add(
+          d,
+          "small",
+          g.items.every((e) => e.choice !== null)
+            ? "Reviewed · choose again to change"
+            : "Choose the wording to keep",
+        );
+        for (let v of [0, 1]) {
+          let on = g.items.every((e) => (e.choice ?? mode) === v),
+            b = btn(
+              d,
+              "",
+              () => choose(g.items, v),
+              "choice " + (v ? "alt" : "orig") + (on ? " used" : ""),
+            );
+          add(
+            b,
+            "b",
+            (v ? "AI suggestion" : "Original") + (on ? "   ✓ In draft" : ""),
+          );
+          let a = g.a;
+          for (let e of g.items) {
+            b.append(text.slice(a, e.start));
+            add(b, (e.choice ?? mode) === v ? "span" : "s", e.v[v]);
+            a = e.start + val(e).length;
+          }
+          b.append(text.slice(a, g.b));
+        }
+      } else
+        add(
+          d,
+          "p",
+          "No pending edits. Try a prompt or restore a version from history.",
+        );
+      if (view === 1) preview();
+    }
+    ed.oninput = () => {
+      extras = [];
+      remember();
+      modify(ed.value);
+      paint();
+    };
+    $("mode").onchange = () => choose([], null, +$("mode").value);
+    $("level").onchange = () => {
+      pos = 0;
+      paint();
+    };
+    $("undo").onclick = () => {
+      if (stack.length) {
+        ({ text, edits, mode, pos } = JSON.parse(stack.pop()));
+        paint();
+      }
+    };
+    $("allOld").onclick = () => choose(edits, 0);
+    $("allNew").onclick = () => choose(edits, 1);
+    for (let [id, n] of [
+      ["previous", -1],
+      ["next", 1],
+    ])
+      $(id).onclick = () => {
+        let m = groups().length;
+        pos = (pos + n + m) % m;
+        paint();
+      };
+    function locate(a, b) {
+      extras = [];
+      if (panels[0].hidden) reveal(0);
+      ed.focus();
+      ed.setSelectionRange(a, b);
+      let m = ed.cloneNode();
+      m.removeAttribute("id");
+      m.style.cssText =
+        "position:fixed;left:-9999px;height:1px;min-height:0;width:" +
+        ed.clientWidth +
+        "px;overflow:hidden;font:" +
+        getComputedStyle(ed).font +
+        ";padding:" +
+        getComputedStyle(ed).padding;
+      document.body.append(m);
+      m.value = text.slice(0, a) + "X";
+      ed.scrollTop = Math.max(0, m.scrollHeight - ed.clientHeight / 2 - 30);
+      m.remove();
+      counts();
+    }
+    $("locate").onclick = () => {
+      let g = groups()[pos];
+      locate(g.a, g.b);
+    };
+    function tab(n) {
+      view = n;
+      Array.from($("tabs").children).forEach((b, i) =>
+        b.classList.toggle("on", n === i),
+      );
+      for (let [i, ids] of [
+        ["diff", "diffTools", "actions"],
+        ["preview", "pvTools"],
+        ["images"],
+      ].entries())
+        for (let id of ids) $(id).hidden = i !== n;
+      paint();
+    }
+    ["Diff", "Preview", "Images"].forEach((t, i) =>
+      btn($("tabs"), t, () => tab(i)),
+    );
+    function preview() {
+      let paper = $("paper"),
+        offset = 0,
+        y = $("preview").scrollTop;
+      paper.replaceChildren();
+      for (let line of text.split("\n")) {
+        let mark = line.match(/^(#{1,5}|>|-) +/)?.[0] || "",
+          tag = mark.startsWith("#")
+            ? "h" + mark.trim().length
+            : mark.startsWith(">")
+              ? "blockquote"
+              : mark.startsWith("-")
+                ? "li"
+                : "p";
+        if (line.trim()) {
+          let el = add(paper, tag, ""),
+            strong = false,
+            italic = false;
+          for (let m of line
+            .slice(mark.length)
+            .matchAll(/\*\*|\*|[\p{L}\p{M}\p{N}’'-]+|./gu)) {
+            if (m[0] === "**") {
+              strong = !strong;
+              continue;
+            }
+            if (m[0] === "*") {
+              italic = !italic;
+              continue;
+            }
+            let start = offset + mark.length + m.index,
+              w = add(el, "span", m[0]);
+            if (strong) w.style.fontWeight = "bold";
+            if (italic) w.style.fontStyle = "italic";
+            w.ondblclick = () => {
+              getSelection().removeAllRanges();
+              locate(start, start + m[0].length);
+            };
+          }
+        }
+        offset += line.length + 1;
+      }
+      $("preview").scrollTop = y;
+    }
+    let lock;
+    for (let [x, y] of [
+      [ed, $("preview")],
+      [$("preview"), ed],
+    ])
+      x.onscroll = () => {
+        if (view === 1 && $("sync").checked && lock !== x) {
+          lock = y;
+          y.scrollTop =
+            (x.scrollTop / Math.max(1, x.scrollHeight - x.clientHeight)) *
+            (y.scrollHeight - y.clientHeight);
+          requestAnimationFrame(() => (lock = null));
+        }
+      };
+    $("file").onchange = (e) => {
+      let f = e.target.files[0];
+      if (f) {
+        $("art").src = URL.createObjectURL(f);
+        $("art").hidden = false;
+      }
+    };
+    $("fmt").onclick = () => ($("bar").hidden = !$("bar").hidden);
+    for (let t of ["H1", "H2", "H3", "H4", "H5", "B", "I", "• List", "❝ Quote"])
+      btn($("bar"), t, () => {
+        let a = ed.selectionStart,
+          b = ed.selectionEnd;
+        if (t === "B" || t === "I") {
+          let k = t === "B" ? "**" : "*",
+            v = text.slice(a, b) || "text";
+          if (
+            a >= k.length &&
+            text.slice(a - k.length, a) === k &&
+            text.slice(b, b + k.length) === k
+          )
+            ed.setRangeText(v, a - k.length, b + k.length, "select");
+          else {
+            ed.setRangeText(k + v + k, a, b);
+            ed.setSelectionRange(a + k.length, a + k.length + v.length);
+          }
+        } else {
+          a = text.slice(0, a).lastIndexOf("\n") + 1;
+          let end = text.indexOf("\n", b);
+          b = end < 0 ? text.length : end;
+          let k =
+            t[0] === "H" ? "#".repeat(+t[1]) + " " : t[0] === "•" ? "- " : "> ";
+          ed.setRangeText(
+            text
+              .slice(a, b)
+              .split("\n")
+              .map((l) =>
+                l.startsWith(k)
+                  ? l.slice(k.length)
+                  : k + l.replace(/^(#{1,5}|>|-) /, ""),
+              )
+              .join("\n"),
+            a,
+            b,
+            "end",
+          );
+        }
+        ed.focus();
+        ed.oninput();
+      });
+    versions.push({ name: "First draft", text });
+    const rules = {
+      Spelling: [
+        ["bookseler", "bookseller"],
+        ["teh", "the"],
+        ["recieve", "receive"],
+        ["seperate", "separate"],
+      ],
+      "UK English": [
+        ["color", "colour"],
+        ["favor", "favour"],
+        ["organize", "organise"],
+        ["analyze", "analyse"],
+        ["behavior", "behaviour"],
+        ["center", "centre"],
+        ["favorite", "favourite"],
+      ],
+      Shorten: [
+        ["I have no idea", "I don’t know"],
+        ["I have a pretty good idea", "I know"],
+        ["a pretty good idea", "an idea"],
+        ["to do the shopping", "to shop"],
+        ["in order to", "to"],
+      ],
+      "Sample edits": changes.map((e) => e.v),
+    };
+    for (let name of Object.keys(rules))
+      btn($("quick"), name, () => {
+        $("instruction").value = name;
+      });
+    $("run").onclick = () => {
+      if (speech) cancelVoice();
+      let q = $("instruction").value.trim(),
+        key = /short|concise|compress/i.test(q)
+          ? "Shorten"
+          : /uk|british/i.test(q)
+            ? "UK English"
+            : /spell|typo/i.test(q)
+              ? "Spelling"
+              : /sample|polish|review/i.test(q)
+                ? "Sample edits"
+                : "";
+      if (!key)
+        return tell(
+          "Simulated editing · choose Spelling, UK English, Shorten or Sample edits.",
+        );
+      let parts = ranges(),
+        matches = [];
+      if (!parts.length) parts = [[0, text.length]];
+      for (let [a, b] of parts)
+        for (let v of rules[key]) {
+          for (
+            let i = text.indexOf(v[0], a);
+            i !== -1 && i + v[0].length <= b;
+            i = text.indexOf(v[0], i + v[0].length)
+          ) {
+            if (
+              !matches.some(
+                (e) => i < e.start + e.v[0].length && e.start < i + v[0].length,
+              ) &&
+              !/[\p{L}]/u.test(text[i - 1] || "") &&
+              !/[\p{L}]/u.test(text[i + v[0].length] || "")
+            )
+              matches.push({ v, start: i, choice: null });
+          }
+        }
+      if (!matches.length)
+        return tell(
+          "No sample rule matches this passage. Try Sample edits on the original draft.",
+        );
+      checkpoint("Before prompt");
+      remember();
+      edits = matches.sort((x, y) => x.start - y.start);
+      mode = 0;
+      pos = 0;
+      reveal(1);
+      tab(0);
+      tell(
+        matches.length +
+          " suggestions · Author-first. Undo returns to your last review.",
+      );
+    };
+    let threads = [
+        {
+          name: "Editorial review",
+          draft: "",
+          messages: [
+            [1, "Does repeating the opening line work?"],
+            [
+              0,
+              "Keep “I miss the train.” The repetition gives it a new meaning. Try reading it aloud alongside the suggested rewrite.",
+            ],
+          ],
+        },
+        {
+          name: "Setting",
+          draft: "",
+          messages: [
+            [
+              0,
+              "A platform announcement could bring the reader back to the station before the last line.",
+            ],
+          ],
+        },
+        {
+          name: "Counterarguments",
+          draft: "",
+          messages: [
+            [
+              0,
+              "Is the narrator really late by accident? Let the reader decide.",
+            ],
+          ],
+        },
+      ],
+      current = 0;
+    function log() {
+      let p = $("log");
+      p.replaceChildren();
+      for (let [mine, t] of threads[current].messages) {
+        let d = add(p, "div", "", mine ? "msg mine" : "msg");
+        if (!mine) add(d, "strong", "EDITORIAL DESK · DEMO");
+        d.append(t);
+      }
+      p.scrollTop = p.scrollHeight;
+    }
+    function switchThread(i) {
+      cancelVoice();
+      threads[current].draft = $("ask").value;
+      current = i;
+      $("ask").value = threads[i].draft;
+      $("thread").replaceChildren();
+      threads.forEach((v, j) => (add($("thread"), "option", v.name).value = j));
+      $("thread").value = i;
+      log();
+    }
+    $("thread").onchange = () => switchThread(+$("thread").value);
+    function speak(t) {
+      if (!reader) return tell("Speech playback unavailable in this browser.");
+      reader.cancel();
+      let u = new SpeechSynthesisUtterance(t);
+      u.lang = "en-GB";
+      u.onend = u.onerror = () => {
+        $("speak").textContent = "Listen";
+      };
+      $("speak").textContent = "Stop";
+      reader.speak(u);
+    }
+    $("speak").onclick = () => {
+      if (reader?.speaking) {
+        reader.cancel();
+        $("speak").textContent = "Listen";
+        return;
+      }
+      let t = threads[current].messages.at(-1)?.[1];
+      if (t) speak(t);
+      else tell("Send a message to get a simulated reply.");
+    };
+    function send(read = false) {
+      if (speech) cancelVoice();
+      let q = $("ask").value.trim();
+      if (!q) return;
+      let h = threads[current].messages,
+        answer = /source|research|evidence|search/i.test(q)
+          ? "This trial has no live search. Save this question for later research."
+          : /joke|funny|repetition/i.test(q)
+            ? "The repetition sets up the punchline. Try keeping the final sentence short."
+            : [
+                "What changes if you open with the final sentence?",
+                "Try removing the explanation and reading the passage aloud.",
+                "Which detail would the narrator prefer to leave out?",
+              ][Math.floor(h.length / 2) % 3];
+      h.push([1, q], [0, answer]);
+      $("ask").value = "";
+      log();
+      persist();
+      if (read) speak(answer);
+    }
+    $("send").onclick = () => send();
+    $("ask").onkeydown = (e) => {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        send();
+      }
+    };
+    function cancelVoice() {
+      reader?.cancel();
+      $("speak").textContent = "Listen";
+      if (speech) {
+        let s = speech;
+        speech = null;
+        s.abort();
+        for (let b of [$("talk"), $("dict")]) {
+          b.classList.remove("live");
+          b.innerHTML = b.dataset.rest;
+        }
+      }
+    }
+    for (let [id, target] of [
+      ["dict", "instruction"],
+      ["talk", "ask"],
+    ]) {
+      let b = $(id),
+        input = $(target),
+        talk = id === "talk";
+      b.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6"/></svg>' +
+        b.textContent;
+      b.dataset.rest = b.innerHTML;
+      b.onclick = () => {
+        if (speech && b.classList.contains("live")) {
+          speech.stop();
+          return;
+        }
+        cancelVoice();
+        let R = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!R) {
+          tell(
+            "Browser dictation unavailable. Click in the field and press Windows + H, or type.",
+          );
+          input.focus();
+          return;
+        }
+        if (!window.voiceOK) {
+          if (
+            !confirm(
+              "Allow browser dictation for this trial? Your browser may send audio to its speech service. Only the selected microphone will listen.",
+            )
+          )
+            return;
+          window.voiceOK = true;
+        }
+        let s = (speech = new R()),
+          base = input.value.trim(),
+          final = "",
+          failed = false;
+        s.lang = $("lang").value;
+        s.interimResults = true;
+        s.continuous = false;
+        s.onresult = (e) => {
+          if (speech !== s) return;
+          let parts = Array.from(e.results);
+          final = parts
+            .filter((p) => p.isFinal)
+            .map((p) => p[0].transcript)
+            .join(" ");
+          input.value = [base, ...parts.map((p) => p[0].transcript)]
+            .filter(Boolean)
+            .join(" ");
+        };
+        s.onerror = (e) => {
+          if (speech === s) {
+            failed = true;
+            tell(
+              "Voice unavailable (" +
+                e.error +
+                "). Type or use Windows + H in the field.",
+            );
+            input.focus();
+          }
+        };
+        s.onend = () => {
+          if (speech !== s) return;
+          speech = null;
+          b.innerHTML = b.dataset.rest;
+          b.classList.remove("live");
+          if (failed) return;
+          input.value = [base, final].filter(Boolean).join(" ");
+          if (!final.trim())
+            return tell("No speech detected. Try again or type.");
+          tell(
+            talk
+              ? "Conversation transcript ready."
+              : "Instruction ready. Check it before proposing edits.",
+          );
+          persist();
+          if (talk && $("auto").checked) send(true);
+        };
+        try {
+          s.start();
+          b.classList.add("live");
+          b.textContent = "■ Stop";
+          tell(
+            talk
+              ? "Listening for conversation…"
+              : "Listening for an editing instruction…",
+          );
+        } catch {
+          speech = null;
+          tell("Dictation could not start. Try Windows + H.");
+        }
+      };
+    }
+    switchThread(0);
+    tab(0);
+    // The trial never takes a writable file handle. Imported manuscripts are copies.
+    let lastPayload = null,
+      db,
+      revision = 0,
+      ready = false,
+      blocked = false,
+      busy = false,
+      pending = null,
+      checkpoints = [],
+      serial = 0;
+    function indicator(message, error = false) {
+      $("state").textContent = message;
+      $("state").style.color = error ? "#ffcd85" : "#b0e8d8";
+    }
+    function snapshot() {
+      threads[current].draft = $("ask").value;
+      return {
+        text,
+        mode,
+        edits,
+        pos,
+        versions,
+        checkpoints,
+        threads,
+        current,
+        preset,
+        shown,
+        dims,
+        view,
+        level: $("level").selectedIndex,
+        scroll: ed.scrollTop,
+        theme: document.body.classList.contains("night"),
+        format: !$("bar").hidden,
+        instruction: $("instruction").value,
+      };
+    }
+    function persist() {
+      if (!ready || blocked) return;
+      const next = JSON.stringify(snapshot());
+      if (next === lastPayload) return;
+      pending = lastPayload = next;
+      indicator("Saving…");
+      flush();
+    }
+    function flush() {
+      if (busy || !pending || blocked) return;
+      busy = true;
+      let payload = pending;
+      pending = null;
+      try {
+        const tx = db.transaction("workspace", "readwrite", {
+          durability: "strict",
+        });
+        const store = tx.objectStore("workspace"),
+          read = store.get("draft");
+        let conflict = false;
+        read.onsuccess = () => {
+          if ((read.result?.revision ?? 0) !== revision) {
+            conflict = true;
+            store.put(
+              { payload, revision, conflict: true },
+              "conflict-" + crypto.randomUUID(),
+            );
+          } else store.put({ payload, revision: revision + 1 }, "draft");
+        };
+        tx.oncomplete = () => {
+          busy = false;
+          if (conflict) {
+            blocked = true;
+            indicator("Conflict · export your copy", true);
+            tell(
+              "A newer tab saved first. Autosave paused. Export your copy before reloading.",
+            );
+            return;
+          }
+          revision++;
+          if (pending) flush();
+          else indicator("Saved locally");
+        };
+        tx.onabort = failed;
+      } catch {
+        failed();
+      }
+      function failed() {
+        busy = false;
+        blocked = true;
+        indicator("Save failed · export now", true);
+      }
+    }
+    window.addEventListener("beforeunload", (e) => {
+      if (ready && (pending || busy || blocked)) {
+        e.preventDefault();
+        e.returnValue = true;
+      }
+    });
+    function checkpoint(name) {
+      checkpoints.push({
+        name,
+        text,
+        time: Date.now(),
+        edits: structuredClone(edits),
+        mode,
+      });
+      checkpoints = checkpoints.slice(-20);
+    }
+    function restore(v) {
+      checkpoint("Before restore");
+      remember();
+      text = v.text;
+      edits = structuredClone(v.edits || []);
+      mode = v.mode ?? 0;
+      pos = 0;
+      versions.push({ name: "Restored " + v.name, text, time: Date.now() });
+      paint();
+      $("modal").close();
+      persist();
+    }
+    function naming(title, defaultText, callback) {
+      let p = dialog(title),
+        f = add(p, "form", ""),
+        i = add(f, "input", "");
+      i.required = true;
+      i.value = defaultText;
+      i.maxLength = 120;
+      add(f, "button", "Save", "primary");
+      f.onsubmit = (e) => {
+        e.preventDefault();
+        if (i.value.trim()) {
+          $("modal").close();
+          callback(i.value.trim());
+          persist();
+        }
+      };
+      i.select();
+    }
+    $("plus").onclick = () =>
+      naming(
+        "New conversation",
+        "Discussion " + (threads.length + 1),
+        (name) => {
+          threads.push({ name, draft: "", messages: [] });
+          switchThread(threads.length - 1);
+        },
+      );
+    $("save").onclick = () =>
+      naming("Name this version", "Draft " + (versions.length + 1), (name) => {
+        checkpoint("Before commit");
+        versions.push({ name, text, time: Date.now() });
+        remember();
+        edits = [];
+        paint();
+        tell("Version added to local history.");
+      });
+    $("hist").onclick = () => {
+      const p = dialog("Versions and recovery");
+      compareHistory(p);
+      function entry(v) {
+        let box = add(p, "details", "");
+        add(
+          box,
+          "summary",
+          v.name + (v.time ? " · " + new Date(v.time).toLocaleString() : ""),
+        );
+        add(box, "pre", v.text);
+        btn(box, "Restore as a new version", () => restore(v));
+      }
+      versions.slice().reverse().forEach(entry);
+      add(p, "h3", "Automatic checkpoints · last 20");
+      checkpoints.slice().reverse().forEach(entry);
+      if (db) {
+        let req = db.transaction("workspace").objectStore("workspace").getAll();
+        req.onsuccess = () => {
+          for (const r of req.result)
+            if (r.conflict)
+              entry({
+                name: "Conflicting draft",
+                text: JSON.parse(r.payload).text,
+              });
+        };
+      }
+    };
+    function download(name, content) {
+      let a = document.createElement("a");
+      a.href = URL.createObjectURL(
+        new Blob([content], { type: "text/plain;charset=utf-8" }),
+      );
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    }
+    $("export").onclick = () => download("Studio-draft.md", text);
+    $("theme").onclick = () => {
+      document.body.classList.toggle("night");
+      persist();
+    };
+    $("import").onclick = () => {
+      let p = dialog("Import a working copy");
+      add(
+        p,
+        "p",
+        "Choose a Markdown or text file. Optionally add its D&C commits.json. Studio keeps a local copy. Export your current work first if you need a separate file.",
+      );
+      function file(label, ext) {
+        add(p, "p", label);
+        let i = add(p, "input", "");
+        i.type = "file";
+        i.accept = ext;
+        return i;
+      }
+      const doc = file("Manuscript", ".md,.txt"),
+        history = file("Optional version history", ".json"),
+        error = add(p, "p", "");
+      btn(
+        p,
+        "Import copy",
+        async () => {
+          const draft = doc.files[0],
+            source = history.files[0],
+            stamp = serial;
+          try {
+            if (!draft) throw Error("Choose a manuscript first.");
+            const body = await draft.text(),
+              entries = source ? JSON.parse(await source.text()) : [];
+            if (
+              !Array.isArray(entries) ||
+              entries.some((e) => typeof e?.content !== "string")
+            )
+              throw Error("Invalid D&C history. Draft unchanged.");
+            if (stamp !== serial || !$("modal").open || !p.contains(doc))
+              return;
+            checkpoint("Before import");
+            stack = [];
+            cancelVoice();
+            versions.push(
+              ...entries.map((e) => ({
+                name: draft.name + " · " + e.commitNumber,
+                time: e.timestamp,
+                text: e.content,
+              })),
+            );
+            versions.push({ name: draft.name, text: body, time: Date.now() });
+            text = body;
+            edits = [];
+            pos = 0;
+            mode = 0;
+            threads.push({ name: draft.name, draft: "", messages: [] });
+            switchThread(threads.length - 1);
+            $("instruction").value = "";
+            $("modal").close();
+            tab(1);
+            persist();
+            tell(
+              "Imported a copy. Earlier versions remain in this trial’s history.",
+            );
+          } catch (e) {
+            error.textContent = e.message;
+          }
+        },
+        "primary",
+      );
+    };
+    function boot() {
+      document.body.inert = true;
+      function fail() {
+        document.body.inert = false;
+        blocked = true;
+        indicator("Storage unavailable", true);
+        tell("Autosave unavailable. Use Export to keep changes.");
+      }
+      try {
+        const open = indexedDB.open("mindprints-studio-trial-v1", 1);
+        open.onupgradeneeded = () => open.result.createObjectStore("workspace");
+        open.onerror = fail;
+        open.onsuccess = () => {
+          db = open.result;
+          let r = db
+            .transaction("workspace")
+            .objectStore("workspace")
+            .get("draft");
+          r.onerror = fail;
+          r.onsuccess = () => {
+            try {
+              if (r.result) {
+                revision = r.result.revision;
+                let s = JSON.parse(r.result.payload);
+                ({
+                  text,
+                  mode,
+                  edits,
+                  pos,
+                  versions,
+                  checkpoints,
+                  threads,
+                  preset,
+                  shown,
+                  dims,
+                  view,
+                } = s);
+                current = s.current;
+                $("ask").value = threads[current].draft;
+                $("instruction").value = s.instruction;
+                $("level").selectedIndex = s.level;
+                $("bar").hidden = !s.format;
+                document.body.classList.toggle("night", s.theme);
+                switchThread(current);
+                layout();
+                tab(view);
+                ed.scrollTop = s.scroll;
+              }
+              document.body.inert = false;
+              ready = true;
+              if (revision) lastPayload = JSON.stringify(snapshot());
+              indicator(revision ? "Saved locally" : "Local trial");
+              if (!revision) persist();
+            } catch {
+              fail();
+            }
+          };
+        };
+      } catch {
+        fail();
+      }
+    }
+    for (let event of ["input", "change", "click", "lostpointercapture"])
+      document.addEventListener(event, (e) => {
+        if (e.target.type === "file" || e.target.closest("dialog")) return;
+        serial++;
+        persist();
+      });
+    let scrollTimer;
+    ed.addEventListener("scroll", () => {
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(persist, 250);
+    });
+    boot();
+    function compareHistory(p) {
+      const options = [...versions, { name: "Current draft", text }];
+      if (options.length < 2) return;
+      const controls = add(p, "div", "", "row");
+      const result = add(p, "div", "", "comparison");
+      const selectors = ["Earlier version", "Later version"].map((label, i) => {
+        const sel = add(controls, "select", "");
+        sel.setAttribute("aria-label", label);
+        options.forEach(
+          (v, j) => (add(sel, "option", j + 1 + " · " + v.name).value = j),
+        );
+        sel.selectedIndex = options.length - 2 + i;
+        return sel;
+      });
+      btn(controls, "Compare", () => {
+        result.replaceChildren();
+        const [a, b] = selectors.map((s) =>
+          options[s.selectedIndex].text.split("\n"),
+        );
+        const differences = compareLines(a, b);
+        if (!differences.length) {
+          add(result, "p", "Identical text.");
+          return;
+        }
+        for (let [kind, line] of differences) {
+          add(
+            result,
+            kind === "old" ? "del" : "ins",
+            (kind === "old" ? "− " : "+ ") + line,
+          );
+        }
+      });
+    }
+    function compareLines(a, b) {
+      let i = 0,
+        x = a.length,
+        y = b.length;
+      while (i < x && i < y && a[i] === b[i]) i++;
+      while (x > i && y > i && a[x - 1] === b[y - 1]) {
+        x--;
+        y--;
+      }
+      const out = [];
+      let j = i;
+      if ((x - i) * (y - i) > 1000000 || Math.max(x - i, y - i) > 5000) {
+        for (; i < x; i++) out.push(["old", a[i]]);
+        for (; j < y; j++) out.push(["new", b[j]]);
+        return out;
+      }
+      const n = i;
+      const lengths = Array.from(
+        { length: x - n + 1 },
+        () => new Uint32Array(y - n + 1),
+      );
+      for (let l = x - 1; l >= n; l--)
+        for (let r = y - 1; r >= n; r--)
+          lengths[l - n][r - n] =
+            a[l] === b[r]
+              ? 1 + lengths[l + 1 - n][r + 1 - n]
+              : Math.max(lengths[l + 1 - n][r - n], lengths[l - n][r + 1 - n]);
+      while (i < x || j < y) {
+        if (i < x && j < y && a[i] === b[j]) {
+          i++;
+          j++;
+        } else if (
+          j === y ||
+          (i < x && lengths[i + 1 - n][j - n] >= lengths[i - n][j + 1 - n])
+        )
+          out.push(["old", a[i++]]);
+        else out.push(["new", b[j++]]);
+      }
+      return out;
+    }
+  </script>
+</html>
