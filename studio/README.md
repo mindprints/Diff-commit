@@ -1,6 +1,10 @@
-# Studio 0.2 for Windows x64
+# Studio 0.2.1 for Windows x64
 
 This is an isolated, unsigned trial. Extract the whole ZIP to a fresh folder and run Studio.exe inside it. Keep the executable beside its resources and DLLs. You can run this alongside Diff & Commit. No installer or administrator access is required. No connection to Google Drive is made by Studio.
+
+## Starting fresh
+
+Export your existing draft before updating. Close Studio and keep the previous folder as a backup. Extract to the original location to retain the same app path. New draft saves the previous text in shared history, clears suggested edits and instructions, and starts a fresh conversation. Click the local draft name to rename it. A new workspace starts blank. The article actions above the panels become available once AI connects.
 
 ## First article
 
