@@ -1,14 +1,18 @@
 {
   "name": "mindprints-studio-trial",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
-    "test": "node --test trial.test.cjs"
+    "test": "node --test *.test.cjs"
+  },
+  "dependencies": {
+    "diff": "8.0.4",
+    "jszip": "3.10.1"
   },
   "devDependencies": {
-    "electron": "^39.2.6",
-    "playwright-core": "^1.49.1"
+    "electron": "45.8.2",
+    "playwright-core": "1.49.1"
   }
 }
