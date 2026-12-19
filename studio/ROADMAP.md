@@ -2,7 +2,7 @@
 
 Working proposals, 19 December 2026. These are design notes for local development. Implement and test one workflow at a time.
 
-## 1. Hear the writing (implemented, Windows audio follow-up open)
+## 1. Hear the writing (working on Windows, confirmed by the author)
 
 Add Read aloud to Editor, visible in Write mode. Keep Conversation playback separate and label it Listen to reply. Use the chosen speech model and voice.
 
