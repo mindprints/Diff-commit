@@ -855,6 +855,7 @@
           ><select id="destination" aria-label="Prompt result" title="Choose where this custom prompt sends its result">
             <option value="edit">Diff</option>
             <option value="report">Conversation</option>
+            <option value="image">Images</option>
           </select><button class="primary" id="run">Run prompt</button>
         </div>
       </section>
@@ -897,10 +898,11 @@
         </div>
         <div class="scroll" id="images" hidden>
           <textarea
-            id="artPrompt"
+            id="artPrompt" aria-label="Image instruction"
             placeholder="Describe an illustration. The selected text or draft accompanies the request."
           ></textarea>
           <div class="row">
+            <button id="usePrompt" hidden title="Replace the image instruction with the text from Prompt">Use prompt</button>
             <button id="generate">Generate</button
             ><button id="insertArt" disabled>Insert at cursor</button
             ><button id="saveArt" disabled>Save image</button>
