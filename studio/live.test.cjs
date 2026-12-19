@@ -190,6 +190,8 @@ test("article workflow with simulated provider boundary", async (t) => {
         replies.push({ text: "Late" });
       });
       await p.locator("#starter").getByText("Skeleton draft").click();
+      await p.locator('footer[data-stage="busy"] #activity').filter({hasText:"Drafting outline"}).waitFor();
+      await p.locator("#elapsed").filter({hasText:/[0-9]+s/}).waitFor();
       await p.fill("#ed", "My new notes");
       await p.evaluate(() => {
         window.pause = false;
@@ -329,3 +331,4 @@ test("article workflow with simulated provider boundary", async (t) => {
   });
   assert.deepEqual(errors, []);
 });
+
