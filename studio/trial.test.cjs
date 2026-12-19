@@ -181,5 +181,84 @@ test("Studio isolated trial", async (t) => {
     await saved(p);
     assert.equal(await p.locator("#chat").isVisible(), false);
   });
+  await t.test(
+    "Ctrl-drag keeps separated passages visible across focus, themes, wrapping and scrolling",
+    async () => {
+      const page = await b.newPage({ viewport: { width: 1366, height: 850 } });
+      try {
+        await page.goto(url);
+        await saved(page);
+        const sample =
+          "teh first\nteh middle\nteh last " + "example ".repeat(120) + "\n";
+        await page.fill("#ed", sample);
+        await page.locator("#ed").evaluate((e) => {
+          e.setSelectionRange(0, 0);
+          e.scrollTop = 0;
+        });
+        const { x, y, h, w } = await page.evaluate(() => {
+          const e = document.querySelector("#ed"),
+            box = e.getBoundingClientRect(),
+            c = getComputedStyle(e);
+          const ctx = document.createElement("canvas").getContext("2d");
+          ctx.font = c.font;
+          return {
+            x: box.x + parseFloat(c.paddingLeft) + 1,
+            y: box.y + parseFloat(c.paddingTop),
+            h: parseFloat(c.lineHeight),
+            w: ctx.measureText("teh").width,
+          };
+        });
+        for (let row of [0, 2]) {
+          if (row) await page.keyboard.down("Control");
+          await page.mouse.move(x, y + h * (row + 0.5));
+          await page.mouse.down();
+          await page.mouse.move(x + w, y + h * (row + 0.5), { steps: 8 });
+          await page.mouse.up();
+          if (row) await page.keyboard.up("Control");
+        }
+        await page.click("#instruction");
+        const marks = page.locator("#selectionLayer mark");
+        assert.deepEqual(await marks.allTextContents(), ["teh", "teh"]);
+        assert.equal(await page.textContent("#scope"), "2 selections");
+        const color = () =>
+          marks.first().evaluate((m) => getComputedStyle(m).backgroundColor);
+        assert.equal(await color(), "rgb(185, 218, 255)");
+        await page.click("#theme");
+        assert.equal(await color(), "rgb(49, 92, 137)");
+        await page.setViewportSize({ width: 1060, height: 760 });
+        await page.evaluate(
+          () => (document.querySelector("#ed").scrollTop = 160),
+        );
+        await page.waitForFunction(
+          () => {
+            const e = document.querySelector("#ed"),
+              l = document.querySelector("#selectionLayer");
+            return (
+              e.scrollTop > 0 &&
+              e.scrollTop === l.scrollTop &&
+              e.scrollHeight === l.scrollHeight &&
+              e.clientWidth === l.clientWidth
+            );
+          },
+          null,
+          { timeout: 3000 },
+        );
+        await page.click("#choosePrompt");
+        await page.click('#promptChoices button:text("Spelling")');
+        assert.equal(await marks.count(), 2);
+        await page.click("#executePrompt");
+        await page.click("#allNew");
+        assert.equal(
+          await page.inputValue("#ed"),
+          sample
+            .replace("teh first", "the first")
+            .replace("teh last", "the last"),
+        );
+        assert.equal(await marks.count(), 0);
+      } finally {
+        await page.close();
+      }
+    },
+  );
   assert.deepEqual(errors, []);
 });
