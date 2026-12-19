@@ -24,6 +24,10 @@ test("Studio isolated trial", async (t) => {
   const saved = (p) =>
     p.locator("#state").filter({ hasText: "Saved locally" }).waitFor();
   let p = await open();
+  assert.equal(await p.inputValue("#ed"), "");
+  assert.equal(await p.locator("#starter button:visible").count(), 3);
+  assert.equal(await p.locator("#starter button:disabled").count(), 3);
+  await p.evaluate(() => loadExample());
   await t.test(
     "Editor split button persists and runs with Prompt hidden",
     async () => {
@@ -119,7 +123,7 @@ test("Studio isolated trial", async (t) => {
   );
   await t.test("import D&C copy and old commits", async () => {
     await p.click("#import");
-    const files = p.locator("#body input");
+    const files = p.locator("#body input[type=file]");
     await files.first().setInputFiles({
       name: "content.md",
       mimeType: "text/plain",
