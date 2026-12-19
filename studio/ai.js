@@ -74,7 +74,7 @@ function rebuild(name) {
   $("promptLabel").textContent = active
     ? "Live · " + config.model
     : "Practice mode";
-  $("includeLabel").hidden = !active;
+  updateImageControls();
   $("destination").hidden = !active;
   $("run").title = active ? "Run your instruction on the displayed scope and send the result to the chosen panel" : "Try a local spelling or style rule";
   $("liveHint").textContent = active ? "" : "Connect AI to enable";
@@ -339,6 +339,7 @@ function manage() {
     ["edit", "Edit in Diff"],
     ["report", "Discuss in Conversation"],
     ["draft", "Full draft proposal"],
+    ["image", "Generate in Images"],
   ])
     add(type, "option", t).value = v;
   type.value = active ? $("destination").value : "edit";
@@ -505,6 +506,7 @@ async function requestWork(kind, q, read = false, web = false) {
     )
   )
     return;
+  const priorImagePrompt = $("artPrompt").value;
   const feedback =
     !image && kind !== "chat" && $("includeFeedback").checked
       ? thread.messages.filter((m) => !m[0] && m[2]).at(-1)?.[1]
@@ -589,7 +591,10 @@ async function requestWork(kind, q, read = false, web = false) {
           throw Error("Draft or conversation changed. Image not inserted.");
         showArt(data);
         reveal(1);
-        tab(2);
+        // Preserve a separate instruction and any edits made during generation.
+        if (!separateArtPrompt && $("artPrompt").value === priorImagePrompt)
+          copyImagePrompt(q);
+        tab(2, false);
         return tell("Image ready. Insert it or save it separately.");
       }
       const answer = answerOf(res);
@@ -788,6 +793,7 @@ async function dictate(button, input, talk) {
         if (!response.text) throw Error("No speech detected.");
         input.value = [before, response.text].filter(Boolean).join(" ");
         persist();
+        updateImageControls();
         tell("Transcript ready.");
         if (talk && $("auto").checked)
           setTimeout(() => {
