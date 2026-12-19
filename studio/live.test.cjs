@@ -215,6 +215,49 @@ test("article workflow with simulated provider boundary", async (t) => {
       assert.equal(await p.inputValue("#ed"), "My new notes");
     },
   );
+  await t.test("Images reuses instructions without overwriting separate edits or sending a request", async () => {
+    const count = await p.evaluate(() => calls.length);
+    const images = p.locator("#tabs").getByText("Images");
+    const diff = p.locator("#tabs").getByText("Diff");
+    await p.fill("#instruction", "Draw the timeline.");
+    await images.click();
+    assert.equal(await p.inputValue("#artPrompt"), "Draw the timeline.");
+    await p.fill("#artPrompt", "Keep my own image brief.");
+    await diff.click();
+    await p.fill("#instruction", "Draw a map.");
+    await images.click();
+    assert.equal(await p.inputValue("#artPrompt"), "Keep my own image brief.");
+    await p.click("#usePrompt");
+    assert.equal(await p.inputValue("#artPrompt"), "Draw a map.");
+    assert.equal(await p.evaluate(() => calls.length), count);
+    await diff.click();
+  });
+  await t.test("Run prompt sends one image request using the selection and opens Images", async () => {
+    const instruction = "Make an infographic of this passage.";
+    const before = await p.inputValue("#ed");
+    const count = await p.evaluate(() => calls.length);
+    await p.fill("#instruction", instruction);
+    await p.selectOption("#destination", "image");
+    await p.click("#pins");
+    assert.equal(await p.inputValue("#body select"), "image");
+    await p.click("#closeDlg");
+    await p.evaluate(() => {
+      ed.setSelectionRange(0, 2);
+      replies.push({ images: [{image_url: {url:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="}}] });
+    });
+    await p.click("#run");
+    await p.locator("#art").waitFor({state:"visible"});
+    assert.equal(await p.inputValue("#ed"), before);
+    assert.equal(await p.inputValue("#artPrompt"), instruction);
+    const request = await p.evaluate(() => calls.at(-1));
+    assert.equal(request.model, "test/painter");
+    assert.equal(request.messages.at(-1).content, instruction+"\n\nManuscript material:\n"+before.slice(0,2));
+    await p.locator("#tabs").getByText("Diff").click();
+    await p.locator("#tabs").getByText("Images").click();
+    assert.equal(await p.evaluate(() => calls.length), count + 1);
+    await p.click("#clearSel");
+    await p.selectOption("#destination", "edit");
+  });
   await t.test("image insertion, preview and zipped output", async () => {
     await p.locator("#tabs").getByText("Images").click();
     await p.fill("#artPrompt", "A clock");
