@@ -31,6 +31,7 @@ test("Hear the writing", async (t) => {
       },
       cancel() { window.aborts++; },
     };
+    window.nativeAudio = window.Audio;
     window.Audio = class {
       constructor() { clips.push(this); this.plays = 0; }
       async play() { this.plays++; this.paused = false; }
@@ -198,6 +199,7 @@ test("Hear the writing", async (t) => {
     await finish();
     await p.locator("#status").filter({ hasText: "Speech model unavailable" }).waitFor();
     assert.match(await status(), /part 2.*george/);
+    assert.equal(await p.getAttribute("footer", "data-stage"), "error");
     assert.equal((await sent()).length, before + 1);
     assert.ok(await stop.isHidden());
     await p.evaluate(() => { window.rejectPart = false; });
@@ -206,5 +208,26 @@ test("Hear the writing", async (t) => {
     assert.match(await status(), /Could not decode/);
     assert.ok(await stop.isHidden());
   });
+  await t.test("native MP3 playback in Write and offline output test", async () => {
+    await p.evaluate(() => {
+      window.Audio = window.nativeAudio;
+      window.studioAI.call = async (op) => {
+        if (op !== "speech") throw Error("Unexpected request");
+        requests.push({input: "sound check"});
+        return speakerTone;
+      };
+    });
+    await p.getByRole("button", { name: "Write", exact: true }).click();
+    await p.fill("#ed", "Check audio.");
+    await read.click();
+    await p.locator("#status").filter({hasText: "Reading complete."}).waitFor();
+    assert.ok(await stop.isHidden());
+    const count = (await sent()).length;
+    await p.click("#connection");
+    await p.getByRole("button", {name: "Test speakers"}).click();
+    await p.getByText(/No tone/).waitFor();
+    assert.equal((await sent()).length, count);
+  });
   assert.deepEqual(errors, []);
 });
+
