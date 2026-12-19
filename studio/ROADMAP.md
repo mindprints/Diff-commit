@@ -2,7 +2,7 @@
 
 Working proposals, 19 December 2026. These are design notes for local development. Implement and test one workflow at a time.
 
-## 1. Hear the writing
+## 1. Hear the writing (implemented, Windows audio follow-up open)
 
 Add Read aloud to Editor, visible in Write mode. Keep Conversation playback separate and label it Listen to reply. Use the chosen speech model and voice.
 
@@ -21,7 +21,11 @@ Start with one existing long reply. Preserve the report and citations in place. 
 
 ## 3. Dictate a prompt
 
-Aim for words appearing as the author speaks. Check streaming support in the configured transcription path first. Keep an explicit recording indicator and an editable transcript. Stop ends dictation. Only Propose edits submits the instruction. Retain the current recording option for models that require completed audio. Test cancellation, errors and switching drafts.
+Aim for words appearing as the author speaks. Check streaming support in the configured transcription path first. Keep an explicit recording indicator and an editable transcript. Stop ends dictation. Only Run prompt submits the instruction. Retain the current recording option for models that require completed audio. Test cancellation, errors and switching drafts.
+
+## Small image editor (proposal)
+
+Keep image adjustments inside Images. Offer crop, rotate and proportional resize on a copy before insertion. Preview the result, allow reset and keep the original file and earlier manuscript versions intact. Avoid a separate workspace.
 
 ## Later
 
