@@ -87,7 +87,41 @@ function field(p, label, id, value = "", type = "text") {
   e.autocomplete = "off";
   return e;
 }
+// Keep progress visible in every layout without moving the editor selection.
+let activityTimer;
+function activity(label = "", stage = "busy") {
+  const badge = $("activity");
+  if (!badge) return;
+  const footer = badge.closest("footer");
+  clearInterval(activityTimer);
+  badge.textContent = label;
+  $("elapsed").textContent = "";
+  if (!label) return delete footer.dataset.stage;
+  footer.dataset.stage = stage;
+  if (stage === "busy") {
+    const start = Date.now();
+    activityTimer = setInterval(() => {
+      $("elapsed").textContent = Math.floor((Date.now() - start) / 1000) + "s";
+    }, 1000);
+  }
+}
 function voiceSettings(p) {
+  const audioTest = add(p, "div", "", "row");
+  const check = btn(audioTest, "Test speakers", async () => {
+    check.disabled = true;
+    result.textContent = "Playing a local tone…";
+    try {
+      const sound = new Audio("data:audio/mpeg;base64," + speakerTone);
+      await sound.play();
+      result.textContent = "No tone? Check Studio in Windows Volume Mixer and the output device.";
+    } catch (e) {
+      result.textContent = "Local playback failed. " + voiceError(e);
+    } finally {
+      check.disabled = false;
+    }
+  });
+  const result = add(audioTest, "small", "Local tone · no OpenRouter request");
+  result.setAttribute("role", "status");
   const adv = add(p, "details", "");
   add(adv, "summary", "Voice models and voice name");
   function select(label, id) {
@@ -465,6 +499,11 @@ async function requestWork(kind, q, read = false, web = false) {
       : "";
   stopAudio();
   const task = (job = { cancelled: false });
+  const action = web ? "Requesting research" : ({
+    research: "Checking claims", chat: "Waiting for reply", draft: "Drafting outline",
+    report: "Expanding notes", edit: "Preparing edits", image: "Creating image"
+  })[kind] || "Working";
+  activity(action);
   let spokenReply;
   $("cancelAI").hidden = false;
   const history =
@@ -589,10 +628,14 @@ async function requestWork(kind, q, read = false, web = false) {
       );
     propose(matches, "Before " + kind);
   } catch (e) {
+    task.failed = true;
     tell(task.cancelled ? "Request cancelled." : e.message);
   } finally {
     job = null;
     $("cancelAI").hidden = true;
+    if (task.cancelled) { activity(); tell("Request cancelled."); }
+    else if (task.failed) activity("Request failed", "error");
+    else activity("Response received", "ok");
     // Playback owns its own job and must start after releasing the chat job.
     if (spokenReply) readVoice(spokenReply);
   }
@@ -714,6 +757,7 @@ async function dictate(button, input, talk) {
       const task = (job = {});
       $("cancelAI").hidden = false;
       try {
+        activity("Transcribing");
         tell("Transcribing…");
         const blob = new Blob(pieces, { type: rec.mimeType });
         const encoded = (await readData(await wav(blob))).split(",")[1];
@@ -738,10 +782,14 @@ async function dictate(button, input, talk) {
             if (thread === threads[current]) send(true);
           }, 0);
       } catch (e) {
+        task.failed = true;
         tell(voiceError(e));
       } finally {
         job = null;
         $("cancelAI").hidden = true;
+        if (task.cancelled) { activity(); tell("Transcription cancelled."); }
+        else if (task.failed) activity("Transcription failed", "error");
+        else activity();
       }
     };
     rec.start();
@@ -821,3 +869,4 @@ async function resumeAI(saved) {
     persist();
   }
 }
+
