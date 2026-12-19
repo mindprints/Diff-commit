@@ -78,11 +78,21 @@ function dialog(title, t = "") {
   return $("body");
 }
 $("closeDlg").onclick = () => $("modal").close();
-$("help").onclick = () =>
-  dialog(
-    "Studio 0.2.1",
-    "New draft creates a blank document and a fresh conversation. The three article actions above the panels become available when connected. Use the five presets or drag the dividers. Double arrow maximises a panel. Restore collapsed panels from the footer. Select a passage, then Ctrl-drag another to add it. Hover over the selection count to check the passages. Formatting applies to the current selection. In Editor, use the arrow to choose a prompt, then click its name to run it. Run a preset to start a new review of the current draft. Manual changes retire overlapping suggestions. Commit names a local version. Use Export to keep an independent Markdown file. Use Preview to jump to a word. Conversations have separate message histories. Speech recognition depends on browser permissions and may use an online service. Connect AI loads OpenRouter settings. Check claims can request web searches. Verify references yourself. Skeleton draft is a single proposal; click All AI to adopt it or retain the notes. ZIP includes inserted illustrations. This trial uses a single local workspace. No Drive sync.",
-  );
+$("help").onclick = () => {
+  const p = dialog("Studio · Quick guide");
+  for (const [heading, body] of [
+    ["Choose a workspace", "Write shows the Editor. Edit adds Review and Prompt. Research pairs Editor with Conversation. Proofread opens Editor beside the rendered Markdown Preview. Studio shows all four panels. Drag dividers to resize and use the footer to restore hidden panels."],
+    ["Write and select", "Use the triangle beside Editor to show or hide Markdown tools. Select text, then Ctrl-drag to add another passage. No selection means the whole draft. Blue marks your selections. Gold marks the current review item and does not change your prompt scope."],
+    ["Run a prompt", "Choose a standard prompt with the arrow, then click its name to run. The three shortcuts above the panels run immediately. Expand notes and Check claims send reports to Conversation. Skeleton draft offers an outline in Diff. Check claims can use paid web search. Verify the sources."],
+    ["Custom prompts", "With AI connected, choose Diff for wording changes or Conversation for feedback. Include latest reply adds the current thread’s latest eligible AI reply while checked. Pinned prompts starts with your current instruction. Give it a name and save to reuse it."],
+    ["Review wording", "Select Word, Sentence, Paragraph (one line) or Block (up to a blank line). Click Original or AI to keep that wording. Double-click to choose and advance. Use the arrows to revisit changes. ∅ means no text. Author-first and AI-first set the default for undecided changes. Manual edits retire overlapping suggestions."],
+    ["Voice and images", "Read aloud uses the selected passages or whole draft. Listen to reply reads Conversation. Test speakers in AI settings plays a local tone. Stop dictation to transcribe. Escape discards the recording. Images inserts a Markdown reference at the cursor."],
+    ["Keep your work", "Studio autosaves locally. Commit names a version. The history count opens versions and checkpoints. New draft keeps previous text in shared history. Export saves Markdown and ZIP includes inserted images. This workspace has no Drive sync. Connected requests use your OpenRouter credits."]
+  ]) {
+    add(p, "h3", heading);
+    add(p, "p", body);
+  }
+};
 let speech = null,
   reader = window.speechSynthesis;
 const panels = ["editor", "review", "promptPanel", "chat"].map($),
@@ -135,6 +145,7 @@ function layout() {
       ? "0 0 calc(" + D[i + 1] * 100 + "% - 5px)"
       : "1";
   }
+  requestAnimationFrame(() => markReview(true));
   for (let b of $("presets").children)
     b.classList.toggle(
       "on",
@@ -249,6 +260,7 @@ function invalidateDraft() {
   mode = 0;
   $("includeFeedback").checked = false;
   $("instruction").value = "";
+  $("destination").value = "edit";
   $("artPrompt").value = "";
   $("file").value = "";
   $("art").hidden = true;
@@ -338,7 +350,12 @@ function groups() {
   for (let e of edits) {
     let a = e.start,
       b = a + val(e).length;
-    if (k) {
+    if (k === 3) {
+      while (a > 0 && !(text[a - 1] === "\n" && /^\s*$/.test(text.slice(text.lastIndexOf("\n", a - 2) + 1, a - 1)))) a--;
+      const gap = /\n[ \t]*\n/g;
+      gap.lastIndex = b;
+      b = gap.exec(text)?.index ?? text.length;
+    } else if (k) {
       let sep = k === 1 ? /[.!?\n]/ : /\n/;
       while (a && !sep.test(text[a - 1])) a--;
       while (a < e.start && /\s/.test(text[a])) a++;
@@ -347,7 +364,7 @@ function groups() {
         if (b < text.length && text[b] !== "\n") b++;
       }
     }
-    if (all.length && all.at(-1).b > e.start) {
+    if (all.length && (all.at(-1).b > e.start || (k && all.at(-1).a === a))) {
       all.at(-1).items.push(e);
       all.at(-1).b = Math.max(b, all.at(-1).b);
     } else all.push({ a, b, items: [e] });
@@ -386,12 +403,31 @@ function ranges() {
 }
 // Keep the native textarea in charge of selection, typing and accessibility.
 // The matching layer paints only the backgrounds of the selected ranges.
-const layer = $("selectionLayer");
+const layer = $("selectionLayer"), reviewLayer = $("reviewLayer");
+function markReview(follow = false, current) {
+  reviewLayer.replaceChildren();
+  if (view !== 0 || panels[0].hidden || panels[1].hidden || !edits.length) return;
+  const g = current || groups()[pos];
+  if (!g) return;
+  reviewLayer.append(text.slice(0, g.a));
+  const mark = add(reviewLayer, "span", text.slice(g.a, g.b));
+  reviewLayer.append(text.slice(g.b) + "\u200b");
+  sizeHighlights();
+  if (!follow) return;
+  const top = mark.offsetTop, height = ed.clientHeight;
+  if (top < ed.scrollTop + 6 || top + mark.offsetHeight > ed.scrollTop + height - 6)
+    ed.scrollTop = Math.max(0, top - Math.max(12, (height - mark.offsetHeight) / 2));
+  alignHighlights();
+}
 function alignHighlights() {
+  reviewLayer.scrollTop = ed.scrollTop;
+  reviewLayer.scrollLeft = ed.scrollLeft;
   layer.scrollTop = ed.scrollTop;
   layer.scrollLeft = ed.scrollLeft;
 }
 function sizeHighlights() {
+  reviewLayer.style.width = ed.clientWidth + "px";
+  reviewLayer.style.height = ed.clientHeight + "px";
   layer.style.width = ed.clientWidth + "px";
   layer.style.height = ed.clientHeight + "px";
   alignHighlights();
@@ -438,7 +474,7 @@ $("clearSel").onclick = () => {
   ed.setSelectionRange(0, 0);
   counts();
 };
-function paint() {
+function paint(follow = true) {
   if (playback && playback.manuscript !== text)
     stopAudio("Playback stopped because the draft changed.");
   if (ed.value !== text) {
@@ -455,9 +491,11 @@ function paint() {
   let all = groups(),
     d = $("diff");
   pos = Math.max(0, Math.min(pos, all.length - 1));
+  markReview(follow, all[pos]);
+  const previousChoices = [...d.querySelectorAll(".choice")];
   d.replaceChildren();
   d.scrollTop = 0;
-  for (let id of ["previous", "next", "locate", "allOld", "allNew"])
+  for (let id of ["previous", "next", "allOld", "allNew"])
     $(id).disabled = !all.length;
   $("which").textContent = all.length ? pos + 1 + " / " + all.length : "0 / 0";
   if (all.length) {
@@ -471,12 +509,25 @@ function paint() {
     );
     for (let v of [0, 1]) {
       let on = g.items.every((e) => (e.choice ?? mode) === v),
-        b = btn(
-          d,
-          "",
-          () => choose(g.items, v),
-          "choice " + (v ? "alt" : "orig") + (on ? " used" : ""),
-        );
+        b = previousChoices[v] || document.createElement("button");
+      b.replaceChildren();
+      b.className = "choice " + (v ? "alt" : "orig") + (on ? " used" : "");
+      b.title = "Click to choose · Double-click to choose and advance";
+      b.onclick = (event) => {
+        if (event.detail > 1) return;
+        const scroll = d.scrollTop;
+        choose(g.items, v);
+        d.scrollTop = scroll;
+        b.focus({preventScroll:true});
+      };
+      b.ondblclick = () => {
+        if (pos + 1 < groups().length) {
+          pos++;
+          paint();
+          b.focus({preventScroll:true});
+        } else tell("End of review.");
+      };
+      d.append(b);
       add(
         b,
         "b",
@@ -485,7 +536,11 @@ function paint() {
       let a = g.a;
       for (let e of g.items) {
         b.append(text.slice(a, e.start));
-        add(b, (e.choice ?? mode) === v ? "span" : "s", e.v[v] || "∅");
+        const part = add(b, (e.choice ?? mode) === v ? "span" : "s", e.v[v] || "∅ ");
+        if (!e.v[v]) {
+          part.dataset.empty = "";
+          part.title = "No text here";
+        }
         a = e.start + val(e).length;
       }
       b.append(text.slice(a, g.b));
@@ -510,7 +565,7 @@ ed.oninput = () => {
   extras = [];
   remember();
   modify(ed.value);
-  paint();
+  paint(false);
 };
 $("mode").onchange = () => choose([], null, +$("mode").value);
 $("level").onchange = () => {
@@ -554,10 +609,14 @@ function locate(a, b) {
   m.remove();
   counts();
 }
-$("locate").onclick = () => {
-  let g = groups()[pos];
-  locate(g.a, g.b);
-};
+$("review").addEventListener("keydown", (e) => {
+  if (view || !edits.length || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ||
+      !e.target.matches(".choice, #previous, #next")) return;
+  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+  e.preventDefault();
+  $(e.key === "ArrowLeft" ? "previous" : "next").click();
+  e.target.focus({preventScroll:true});
+});
 function tab(n) {
   view = n;
   Array.from($("tabs").children).forEach((b, i) =>
@@ -643,7 +702,14 @@ $("file").onchange = (e) => {
     $("art").hidden = false;
   }
 };
-$("fmt").onclick = () => ($("bar").hidden = !$("bar").hidden);
+function toolbar(show) {
+  $("bar").hidden = !show;
+  $("fmt").textContent = show ? "▾" : "▸";
+  $("fmt").title = (show ? "Hide" : "Show") + " Markdown toolbar";
+  $("fmt").setAttribute("aria-expanded", String(show));
+}
+toolbar(true);
+$("fmt").onclick = () => toolbar($("bar").hidden);
 for (let t of ["H1", "H2", "H3", "H4", "H5", "B", "I", "• List", "❝ Quote"])
   btn($("bar"), t, () => {
     let a = ed.selectionStart,
@@ -775,7 +841,7 @@ function runPrompt(presetName) {
   if (active) {
     const [kind, q] = presetName
       ? presetsMap().get(presetName)
-      : ["edit", $("instruction").value];
+      : [$("destination").value, $("instruction").value];
     return requestWork(kind, q);
   }
   if (speech) cancelVoice();
@@ -1029,6 +1095,27 @@ text = "";
 edits = [];
 titleDraft("Untitled");
 initAI();
+for (const [id, hint] of Object.entries({
+  help:"Open the Studio quick guide", newDraft:"Archive the current text and start a blank draft",
+  import:"Open a local copy of Markdown or plain text", export:"Save the working draft as Markdown",
+  theme:"Switch between light and dark", save:"Name a version in local history",
+  clearSel:"Use the whole draft", dict:"Record an instruction. Stop to transcribe and Escape to discard.",
+  context:"Set author guidance for AI requests", pins:"Save the current prompt or manage pinned prompts",
+  includeFeedback:"Include the latest AI reply from this conversation in your prompt",
+  level:"Group changes by word, sentence, line or blank-line block", undo:"Undo the last editing decision",
+  previous:"Previous change", next:"Next change", allOld:"Use all original wording", allNew:"Accept every AI suggestion",
+  generate:"Generate an image using the image model", insertArt:"Insert Markdown at the cursor",
+  saveArt:"Save the image separately", talk:"Record a conversation message", send:"Send to this conversation",
+  stopReading:"Stop manuscript playback", stopReply:"Stop reply playback",
+  sync:"Scroll Editor and Preview together", web:"Allow web search for this message"
+})) if ($(id)) $(id).title = hint;
+for (const b of [...$("presets").children, ...$("tabs").children, ...$("bar").children])
+  b.title = ({
+    Write:"Editor only", Edit:"Editor, Review and Prompt", Studio:"All four panels",
+    Research:"Editor and Conversation", Proofread:"Open Editor beside the rendered Preview",
+    Diff:"Compare original and proposed wording", Preview:"Render Markdown without changing your layout",
+    Images:"Generate and insert illustrations", B:"Bold", I:"Italic", "• List":"Bulleted list", "❝ Quote":"Block quote"
+  })[b.textContent] || "Heading level " + b.textContent.slice(1);
 switchThread(0);
 tab(0);
 // The trial never takes a writable file handle. Imported manuscripts are copies.
@@ -1061,6 +1148,7 @@ function snapshot() {
     shown,
     dims,
     view,
+    destination: $("destination").value,
     level: $("level").selectedIndex,
     scroll: ed.scrollTop,
     theme: document.body.classList.contains("night"),
@@ -1365,7 +1453,8 @@ function boot() {
               selectPrompt(s.activePrompt);
             $("instruction").value = s.instruction;
             $("level").selectedIndex = s.level;
-            $("bar").hidden = !s.format;
+            $("destination").value = s.destination === "report" ? "report" : "edit";
+            toolbar(s.format);
             document.body.classList.toggle("night", s.theme);
             switchThread(current);
             layout();
@@ -1528,4 +1617,3 @@ function compareLines(a, b) {
   }
   return out;
 }
-
