@@ -1,5 +1,11 @@
 # Studio changelog
 
+## Activity and sound checks · 19 December 2026
+
+- A coloured footer shows the running task, a spinner and elapsed seconds for model requests, transcription and speech preparation. Playback failures include the part, model and voice. A stalled playback start now times out after 15 seconds.
+- AI settings includes Test speakers. It plays a short generated MP3 locally without sending a request. If silent, check the selected Windows output and application volume. If audible, try Read aloud on one sentence and check the footer for a provider or playback error.
+- 34 tests passed in headless Chromium and Node, including native MP3 playback using a local tone and a simulated provider. The reported silent playback on Windows still needs confirmation.
+
 ## Hear the writing · 19 December 2026
 
 - **Read aloud** sits beside the scope in Editor, including in Write mode. It reads selected passages in manuscript order or the entire draft when nothing is selected. **Listen to reply** reads the latest reply in Conversation.
