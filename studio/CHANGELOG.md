@@ -1,5 +1,13 @@
 # Studio changelog
 
+## Review and prompts · 19 December 2026
+
+- Diff follows the active change in Editor. Gold shows review focus independently of the blue manuscript selection. An insertion uses a caret. Block groups lines separated by blank lines. It does not rearrange sections.
+- Click a wording to choose it. Double-click to choose and advance without wrapping past the last change. Keep the arrow buttons or use left and right when a review choice or arrow has focus.
+- The prompt picker shows the chosen name and an arrow. The triangle beside Editor toggles Markdown tools. Updated Help and tooltips explain scope, layouts and shortcuts.
+- Run prompt routes custom instructions to Diff or Conversation when connected. Pinned prompts copies the current instruction and result destination for editing before save.
+- The three article shortcuts still run the corresponding built-in prompts, now with standard button styling. The local workspace remains independent of Drive.
+
 ## Activity and sound checks · 19 December 2026
 
 - A coloured footer shows the running task, a spinner and elapsed seconds for model requests, transcription and speech preparation. Playback failures include the part, model and voice. A stalled playback start now times out after 15 seconds.
