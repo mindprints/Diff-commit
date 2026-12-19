@@ -1,25 +1,25 @@
-# Studio 0.1 · Isolated engineering trial
+# Studio 0.2 for Windows x64
 
-This directory runs independently of the D&C application. It contains the four-panel trial renderer and a separate Electron entry point. It does not import the production main process, access Drive or read production settings. The existing editor and AI services have not been migrated.
+This is an isolated, unsigned trial. Extract the whole ZIP to a fresh folder and run Studio.exe inside it. Keep the executable beside its resources and DLLs. You can run this alongside Diff & Commit. No installer or administrator access is required. No connection to Google Drive is made by Studio.
 
-## Run
+## First article
 
-Download Studio-Trial.html and open it directly in a modern desktop Chromium browser. Keep the download in the same location and use the same browser profile. Alternatively, in this directory run `npm install` and `npm start` with Node 22 or newer. The Electron build uses a dedicated app-data directory and session partition. Browser and Electron workspaces are separate. Browser speech support varies and may use a network service. Electron trial permissions are disabled. Editing presets and conversation replies are simulated.
+1. Save your notes in D&C as a historical version first. In Studio use Import to read a copy of the project's content.md or a .txt file. Its .diff-commit/commits.json is optional. Verify the last few lines. Name a version “Original notes” with Commit. You can also paste notes directly.
+2. Click Connect AI. Enter an OpenRouter API key in Studio, choose Load available models and pick a text model. Click Save and connect. The key stays in memory unless you opt into Windows protected storage. Forget key removes Studio’s saved key. The model list comes from OpenRouter. Its presence does not guarantee availability for a particular request.
+3. Put audience, tone and constraints in Author note. For example, “For non-specialists. Preserve dry humour. Flag gaps rather than inventing facts.” Notes are sent to the model but excluded from Markdown exports.
+4. Clear selection for the whole manuscript, or select passages with Ctrl-drag. Expand notes generates a planning memo. Check claims requests web search, asks for conflicting statements and returns a report. Both appear in Conversation. Verify citations yourself. A model may skip search, return incomplete results or give an incorrect source. Results without provider citations are explicitly labelled.
+5. Discuss the report in the lower right. Ask for a synthesis if useful. Include latest reply passes one specific reply as extra context on the next prompt while checked. Skeleton draft offers a single whole-draft alternative for the current scope. Review it before clicking All AI. Commit a new version if you want to keep it. The history count opens named versions and checkpoints.
+6. Use the dropdown for common tasks and the lower-left box for custom edits. Custom edits request a replacement for each selected passage separately. This can cause several billable calls. Results begin in Author-first mode. Changing text while requests are in progress can invalidate the result. Use Cancel request to abandon a request. Cancellation cannot guarantee a refund.
+7. Export downloads the working Markdown. ZIP includes images inserted through Studio. Do this regularly. Local autosave is not a cloud backup.
 
-## Editor prompts
+## Boundaries
 
-Use the arrow to choose a trial preset. Click its name to run it directly, even in Write mode. The choice is remembered independently of the free-form instruction. The four local examples stand in for the production pinned prompt library.
+- Practice mode uses sample editing rules and canned replies. Live operations send the selected passages or entire document and author note to OpenRouter and its providers. Conversation sends up to 12 prior messages from the active discussion. Web search may send details to a search service. Recheck the active conversation when changing manuscripts.
+- Prompts allows pinned custom instructions and imports a JSON array with D&C name, systemInstruction, promptTask and pinned fields. Review the imported tasks before use. They default to editorial changes. This is not automatic migration of D&C preferences or API keys.
+- Use Images to import or generate an illustration. Choose a compatible output model first. Insert at cursor adds a relative Markdown reference. ZIP bundles images inserted from this app. Plain Markdown import does not fetch external assets.
+- With live AI, Dictate and Talk record up to 60 seconds for transcription. Stop submits the recording. Escape discards it while recording. Listen reads up to 4,000 characters. Speech models and voice name are editable in AI settings. Provider charges and compatibility vary. This is turn-based voice.
+- The trial uses a single local workspace. Imports retain earlier versions, discussions, images and the last 20 checkpoints. The workspace is stored under the Windows application data directory mindprints-studio-trial, separate from production D&C. This version does not sync, publish, or send messages to readers. Text and history are not encrypted by the app. Preserve the same app path when updating and export first.
 
-## Exercise recovery
+## Development
 
-1. Use the bookshop example. Accept the spelling correction, change a phrase by hand and switch review mode. Wait for Saved locally. Reload and verify the wording.
-2. Commit a named version. Type a different ending. Click the history count, compare the two texts and restore the named version. Look under automatic checkpoints for the replaced ending.
-3. Import a disposable content.md and optionally the corresponding .diff-commit/commits.json. Only text and historical content are imported. Images and folder settings are excluded.
-4. Select a passage and Ctrl-drag another. Hover over the selection count and run Polish. Only matched phrases within the ranges should be offered.
-5. Export the current text as Markdown before leaving the trial.
-
-One local workspace holds all imported copies, history and conversations. State is stored in IndexedDB. This is not a backup. Browser storage clearing, private windows, file relocation and profile changes may lose access. Export saves only the current Markdown. Up to 20 automatic checkpoints are retained. The stale-tab check applies to tabs sharing a database. On conflict export your work before reloading. The trial does not handle cross-device conflicts. Large history comparisons fall back to showing the changed region.
-
-## Test
-
-Run `npm test` from this directory after installing dependencies. Tests use desktop Chrome or the Chromium executable specified by CHROME_PATH. Browser coverage includes simulated selection events, manual edits, page closure after confirmed persistence, non-destructive restoration, legacy import, stale tabs, version comparison and laptop-sized workspaces. This does not certify Windows Electron, power loss during a write, live provider requests or production migration.
+From this directory use npm install and npm start. npm test runs the Chromium scenarios and provider contract tests with simulated responses. Set CHROME_PATH to a Chromium executable or install desktop Chrome. Tests do not use a paid key. The distributed app bundles Electron 45.8.2, diff 8.0.4 and JSZip 3.10.1. The standalone HTML of 0.1 is superseded by this desktop package. Opening just this HTML will not provide the desktop bridge.
