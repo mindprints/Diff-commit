@@ -84,7 +84,7 @@ $("help").onclick = () => {
     ["Choose a workspace", "Write shows the Editor. Edit adds Review and Prompt. Research pairs Editor with Conversation. Proofread opens Editor beside the rendered Markdown Preview. Studio shows all four panels. Drag dividers to resize and use the footer to restore hidden panels."],
     ["Write and select", "Use the triangle beside Editor to show or hide Markdown tools. Select text, then Ctrl-drag to add another passage. No selection means the whole draft. Blue marks your selections. Gold marks the current review item and does not change your prompt scope."],
     ["Run a prompt", "Choose a standard prompt with the arrow, then click its name to run. The three shortcuts above the panels run immediately. Expand notes and Check claims send reports to Conversation. Skeleton draft offers an outline in Diff. Check claims can use paid web search. Verify the sources."],
-    ["Custom prompts", "With AI connected, choose Diff for wording changes or Conversation for feedback. Include latest reply adds the current thread’s latest eligible AI reply while checked. Pinned prompts starts with your current instruction. Give it a name and save to reuse it."],
+    ["Custom prompts", "With AI connected, choose Diff for wording changes, Conversation for feedback or Images to generate an illustration. Opening Images copies your instruction into an empty image field without running it. Use prompt replaces a separate image instruction. Include latest reply adds the current thread’s latest eligible AI reply while checked. Pinned prompts starts with your current instruction. Give it a name and save to reuse it."],
     ["Review wording", "Select Word, Sentence, Paragraph (one line) or Block (up to a blank line). Click Original or AI to keep that wording. Double-click to choose and advance. Use the arrows to revisit changes. ∅ means no text. Author-first and AI-first set the default for undecided changes. Manual edits retire overlapping suggestions."],
     ["Voice and images", "Read aloud uses the selected passages or whole draft. Listen to reply reads Conversation. Test speakers in AI settings plays a local tone. Stop dictation to transcribe. Escape discards the recording. Images inserts a Markdown reference at the cursor."],
     ["Keep your work", "Studio autosaves locally. Commit names a version. The history count opens versions and checkpoints. New draft keeps previous text in shared history. Export saves Markdown and ZIP includes inserted images. This workspace has no Drive sync. Connected requests use your OpenRouter credits."]
@@ -262,6 +262,8 @@ function invalidateDraft() {
   $("instruction").value = "";
   $("destination").value = "edit";
   $("artPrompt").value = "";
+  separateArtPrompt = false;
+  updateImageControls();
   $("file").value = "";
   $("art").hidden = true;
   $("art").removeAttribute("src");
@@ -617,7 +619,29 @@ $("review").addEventListener("keydown", (e) => {
   $(e.key === "ArrowLeft" ? "previous" : "next").click();
   e.target.focus({preventScroll:true});
 });
-function tab(n) {
+// An image instruction follows Prompt until the writer edits it separately.
+let separateArtPrompt = false;
+function updateImageControls() {
+  const instruction = $("instruction").value;
+  $("usePrompt").hidden = !instruction.trim() || instruction === $("artPrompt").value;
+  $("includeLabel").hidden = !active || $("destination").value === "image";
+}
+function copyImagePrompt(value) {
+  $("artPrompt").value = value;
+  separateArtPrompt = false;
+  updateImageControls();
+}
+$("usePrompt").onclick = () => copyImagePrompt($("instruction").value);
+$("artPrompt").addEventListener("input", () => {
+  separateArtPrompt = Boolean($("artPrompt").value.trim());
+  updateImageControls();
+});
+$("instruction").addEventListener("input", updateImageControls);
+$("destination").onchange = updateImageControls;
+function tab(n, copyInstruction = true) {
+  if (n === 2 && copyInstruction && !separateArtPrompt && $("instruction").value.trim())
+    copyImagePrompt($("instruction").value);
+  updateImageControls();
   view = n;
   Array.from($("tabs").children).forEach((b, i) =>
     b.classList.toggle("on", n === i),
@@ -835,7 +859,10 @@ execute.onclick = () => {
 };
 $("run").onclick = () => runPrompt();
 function runPrompt(presetName) {
-  if (!text.trim())
+  const image = active && (presetName
+    ? presetsMap().get(presetName)?.[0] === "image"
+    : $("destination").value === "image");
+  if (!text.trim() && !image)
     return tell("Type or import your notes before running a prompt.");
   if (speech) cancelVoice();
   if (active) {
@@ -1156,6 +1183,8 @@ function snapshot() {
     config,
     activePrompt: execute.textContent,
     instruction: $("instruction").value,
+    artPrompt: $("artPrompt").value,
+    separateArtPrompt,
   };
 }
 function persist() {
@@ -1453,12 +1482,14 @@ function boot() {
               selectPrompt(s.activePrompt);
             $("instruction").value = s.instruction;
             $("level").selectedIndex = s.level;
-            $("destination").value = s.destination === "report" ? "report" : "edit";
+            $("destination").value = ["report", "image"].includes(s.destination) ? s.destination : "edit";
+            $("artPrompt").value = s.artPrompt || "";
+            separateArtPrompt = Boolean(s.separateArtPrompt);
             toolbar(s.format);
             document.body.classList.toggle("night", s.theme);
             switchThread(current);
             layout();
-            tab(view);
+            tab(view, false);
             ed.scrollTop = s.scroll;
           }
           document.body.inert = false;
@@ -1496,7 +1527,11 @@ function restoreDevSession() {
   sessionStorage.removeItem("studio-dev-session");
   const state = JSON.parse(saved);
   if (state.revision !== revision) return;
-  $("artPrompt").value = state.artPrompt;
+  if (state.artPrompt !== $("artPrompt").value) {
+    $("artPrompt").value = state.artPrompt || "";
+    separateArtPrompt = Boolean($("artPrompt").value.trim());
+  }
+  updateImageControls();
   if (state.candidate) showArt(state.candidate);
   extras = state.extras;
   for (const [id, start, end] of state.selections) {
