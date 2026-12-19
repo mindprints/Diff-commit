@@ -1,0 +1,14 @@
+{
+  "name": "mindprints-studio-trial",
+  "version": "0.1.0",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test trial.test.cjs"
+  },
+  "devDependencies": {
+    "electron": "^39.2.6",
+    "playwright-core": "^1.49.1"
+  }
+}
