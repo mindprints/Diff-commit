@@ -742,6 +742,28 @@
         padding: 5px;
       }
     }
+    footer[data-stage] {
+      background:#173f70 !important;
+      color:#fff !important;
+      font-size:14px;
+      min-height:40px;
+      flex-shrink:0;
+    }
+    footer[data-stage] #status { color:inherit }
+    footer[data-stage="error"] { background:#912e28 !important }
+    footer[data-stage="ok"] { background:#146456 !important }
+    #activity { font-weight:650; display:flex; align-items:center; gap:8px }
+    #activity:empty { display:none }
+    footer[data-stage="busy"] #activity::before {
+      content:""; width:14px; height:14px; border-radius:50%;
+      border:3px solid #92b4ef; border-top-color:white;
+      animation:working 1s linear infinite;
+    }
+    @keyframes working { to { transform:rotate(360deg) } }
+    @media(prefers-reduced-motion:reduce) {
+      footer[data-stage="busy"] #activity::before {animation:none}
+    }
+    #elapsed { font-variant-numeric:tabular-nums }
   </style>
   <header>
     <strong>Studio <i>0.2.1</i></strong
@@ -931,6 +953,7 @@
     </div>
   </main>
   <footer>
+    <span id="activity"></span><span id="elapsed" aria-hidden="true"></span>
     <span id="status" role="status"
       >Import a copy of your notes. Connect AI for live work. Otherwise
       responses are simulated.</span
@@ -950,3 +973,4 @@
   <script src="reading.js"></script>
   <script src="editor.js"></script>
 </html>
+
