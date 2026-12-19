@@ -17,10 +17,18 @@ else {
     }
   });
   app.whenReady().then(() => {
+    const { ipcMain, safeStorage } = require("electron");
+    const router = require("./router.cjs").createRouter(profile, safeStorage);
     const partition = "persist:studio-trial";
     session
       .fromPartition(partition)
-      .setPermissionRequestHandler((_w, _p, reply) => reply(false));
+      .setPermissionRequestHandler((w, perm, reply, d) =>
+        reply(
+          w === win?.webContents &&
+            perm === "media" &&
+            d.mediaTypes?.every((type) => type === "audio") === true,
+        ),
+      );
     win = new BrowserWindow({
       width: 1420,
       height: 940,
@@ -28,6 +36,7 @@ else {
       minHeight: 680,
       autoHideMenuBar: true,
       webPreferences: {
+        preload: path.join(__dirname, "preload.cjs"),
         partition,
         sandbox: true,
         contextIsolation: true,
@@ -44,6 +53,16 @@ else {
         cancelId: 0,
       });
       if (choice === 1) e.preventDefault();
+    });
+    const trusted = (e) =>
+      e.sender === win.webContents &&
+      e.senderFrame === win.webContents.mainFrame;
+    ipcMain.handle("studio:request", (e, op, data) => {
+      if (!trusted(e)) throw Error("Invalid window");
+      return router.call(op, data);
+    });
+    ipcMain.on("studio:cancel", (e) => {
+      if (trusted(e)) router.cancel();
     });
     win.loadFile(path.join(__dirname, "Studio-Trial.html"));
   });
