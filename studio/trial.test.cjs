@@ -22,9 +22,7 @@ test("Studio isolated trial", async (t) => {
     return p;
   };
   const saved = (p) =>
-    p.waitForFunction(
-      () => document.querySelector("#state").textContent === "Saved locally",
-    );
+    p.locator("#state").filter({ hasText: "Saved locally" }).waitFor();
   let p = await open();
   await t.test(
     "Editor split button persists and runs with Prompt hidden",
@@ -146,9 +144,7 @@ test("Studio isolated trial", async (t) => {
     await p.fill("#ed", "first tab");
     await saved(p);
     await other.fill("#ed", "second tab");
-    await other.waitForFunction(() =>
-      document.querySelector("#state").textContent.includes("Conflict"),
-    );
+    await other.locator("#state").filter({ hasText: "Conflict" }).waitFor();
     await other.close();
     await p.reload();
     await saved(p);
@@ -229,8 +225,16 @@ test("Studio isolated trial", async (t) => {
         await page.evaluate(
           () => (document.querySelector("#ed").scrollTop = 160),
         );
-        await page.waitForFunction(
-          () => {
+        await page.evaluate(
+          () =>
+            new Promise((resolve) =>
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => resolve()),
+              ),
+            ),
+        );
+        assert.ok(
+          await page.evaluate(() => {
             const e = document.querySelector("#ed"),
               l = document.querySelector("#selectionLayer");
             return (
@@ -239,9 +243,7 @@ test("Studio isolated trial", async (t) => {
               e.scrollHeight === l.scrollHeight &&
               e.clientWidth === l.clientWidth
             );
-          },
-          null,
-          { timeout: 3000 },
+          }),
         );
         await page.click("#choosePrompt");
         await page.click('#promptChoices button:text("Spelling")');
