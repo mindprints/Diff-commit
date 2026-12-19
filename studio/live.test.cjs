@@ -189,5 +189,59 @@ test("article workflow with simulated provider boundary", async (t) => {
     assert.match(await zip.file("content.md").async("string"), /images\//);
     assert.equal(zip.file(/\.png$/).length, 1);
   });
+  await t.test("Article actions across layouts and quick prompts", async () => {
+    await p.setViewportSize({ width: 980, height: 700 });
+    for (const name of ["Write", "Research", "Proofread", "Edit", "Studio"]) {
+      await p.getByRole("button", { name, exact: true }).click();
+      assert.equal(
+        await p.locator("#starter button:visible:enabled").count(),
+        3,
+      );
+      assert.ok(
+        await p.evaluate(() => document.body.scrollWidth <= innerWidth),
+      );
+    }
+    await p.click("#choosePrompt");
+    await p.locator("#promptChoices").getByText("UK English").click();
+    assert.equal(await p.textContent("#executePrompt"), "UK English");
+  });
+  await t.test(
+    "New draft archives text and stays blank after reload",
+    async () => {
+      let last = await p.inputValue("#ed");
+      await p.click("#newDraft");
+      await p.fill("form input", "A new article");
+      await p.click("form button");
+      assert.equal(await p.inputValue("#ed"), "");
+      assert.ok(
+        await p.evaluate((last) => versions.some((v) => v.text === last), last),
+      );
+      await p.locator("#state").filter({ hasText: "Saved locally" }).waitFor();
+      await p.reload();
+      await p.locator("#connection").filter({ hasText: "AI ·" }).waitFor();
+      assert.equal(await p.inputValue("#ed"), "");
+      assert.equal(await p.textContent("#draftTitle"), "A new article");
+      assert.equal(await p.inputValue("#instruction"), "");
+      assert.equal(await p.textContent("#which"), "0 / 0");
+    },
+  );
+  await t.test("Clearing text removes a pending insertion", async () => {
+    await p.fill("#ed", "Notes");
+    await p.fill("#instruction", "add an ending");
+    await p.evaluate(() => replies.push({ text: "Notes plus an ending" }));
+    await p.click("#run");
+    await p.locator("#cancelAI").waitFor({ state: "hidden" });
+    assert.equal(await p.inputValue("#ed"), "Notes");
+    assert.equal(await p.textContent("#which"), "1 / 1");
+    await p.focus("#ed");
+    await p.keyboard.press("Control+a");
+    await p.keyboard.press("Backspace");
+    assert.equal(await p.inputValue("#ed"), "");
+    assert.equal(await p.textContent("#which"), "0 / 0");
+    assert.ok(await p.isDisabled("#allNew"));
+    await p.fill("#ed", "New notes");
+    await p.selectOption("#mode", "1");
+    assert.equal(await p.inputValue("#ed"), "New notes");
+  });
   assert.deepEqual(errors, []);
 });
