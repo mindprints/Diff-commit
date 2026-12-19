@@ -1,5 +1,11 @@
 # Studio changelog
 
+## Image prompts and playback · 19 December 2026
+
+- Choose Images in Prompt and run an instruction once to open the result in Images. Pinned prompts can retain that destination. Image requests use the selection or the whole draft when nothing is selected.
+- Opening Images alone copies the current instruction without calling a model. Separately edited image instructions remain in place until the writer chooses Use prompt or clears them. The image instruction is saved locally with the workspace.
+- The author confirmed Read aloud is working on Windows.
+
 ## Review and prompts · 19 December 2026
 
 - Diff follows the active change in Editor. Gold shows review focus independently of the blue manuscript selection. An insertion uses a caret. Block groups lines separated by blank lines. It does not rearrange sections.
