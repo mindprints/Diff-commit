@@ -75,8 +75,19 @@ function rebuild(name) {
     ? "Live · " + config.model
     : "Practice mode";
   $("includeLabel").hidden = !active;
+  $("destination").hidden = !active;
+  $("run").title = active ? "Run your instruction on the displayed scope and send the result to the chosen panel" : "Try a local spelling or style rule";
   $("liveHint").textContent = active ? "" : "Connect AI to enable";
-  for (const button of $("starter").children) button.disabled = !active;
+  for (const button of $("starter").children) {
+    button.disabled = !active;
+    button.title = (active ? "" : "Connect AI first. ") + ({
+      "Expand notes": "Send an editorial planning memo to Conversation",
+      "Check claims": "Request web research and a report in Conversation. Verify sources before publishing.",
+      "Skeleton draft": "Propose an outline in Diff for your review"
+    })[button.textContent];
+  }
+  for (const option of menu.children)
+    option.title = active ? presetsMap().get(option.textContent)[1] : "Choose this practice prompt";
 }
 function field(p, label, id, value = "", type = "text") {
   const l = add(p, "label", label, "field");
@@ -322,7 +333,7 @@ function manage() {
     "Add a reusable prompt or import a D&C prompt array (.json). Imported prompts marked unpinned are skipped. Custom prompts appear in the live AI dropdown.",
   );
   const name = field(p, "Name", "pinName"),
-    task = field(p, "Instructions", "pinTask", "", "area");
+    task = field(p, "Instructions", "pinTask", $("instruction").value, "area");
   const type = add(p, "select", "");
   for (const [v, t] of [
     ["edit", "Edit in Diff"],
@@ -330,6 +341,7 @@ function manage() {
     ["draft", "Full draft proposal"],
   ])
     add(type, "option", t).value = v;
+  type.value = active ? $("destination").value : "edit";
   const status = add(p, "p", "");
   function save(n, t, k) {
     n = n.trim();
@@ -358,7 +370,7 @@ function manage() {
     },
     "primary",
   );
-  const upload = field(p, "Import pinned prompts", "pins", "", "file");
+  const upload = field(p, "Import pinned prompts", "pinUpload", "", "file");
   upload.accept = ".json";
   upload.onchange = async () => {
     let backup = config.custom;
@@ -501,7 +513,7 @@ async function requestWork(kind, q, read = false, web = false) {
   const task = (job = { cancelled: false });
   const action = web ? "Requesting research" : ({
     research: "Checking claims", chat: "Waiting for reply", draft: "Drafting outline",
-    report: "Expanding notes", edit: "Preparing edits", image: "Creating image"
+    report: "Preparing feedback", edit: "Preparing edits", image: "Creating image"
   })[kind] || "Working";
   activity(action);
   let spokenReply;
@@ -869,4 +881,3 @@ async function resumeAI(saved) {
     persist();
   }
 }
-
