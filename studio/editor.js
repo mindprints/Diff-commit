@@ -105,6 +105,7 @@ function layout() {
     D = dims[preset] || [0.5, 0.62, 0.56],
     l = v[0] || v[2],
     r = v[1] || v[3];
+  if (playback && !v[playback.draft ? 0 : 3]) stopAudio("Playback stopped.");
   if (
     speech &&
     ((!v[2] && $("dict").classList.contains("live")) ||
@@ -234,12 +235,11 @@ function titleDraft(name) {
 }
 function invalidateDraft() {
   draftEpoch++;
+  cancelVoice();
   if (job) {
     job.cancelled = true;
     bridge?.cancel();
   }
-  discardAudio();
-  cancelVoice();
   extras = [];
   edits = [];
   pos = 0;
@@ -297,6 +297,7 @@ function remember() {
 const val = (e) => e.v[e.choice ?? mode];
 function modify(s) {
   if (text === s) return;
+  stopAudio("Playback stopped because the draft changed.");
   if (!s.length) {
     checkpoint("Before clearing " + draftName);
     draftEpoch++;
@@ -435,6 +436,8 @@ $("clearSel").onclick = () => {
   counts();
 };
 function paint() {
+  if (playback && playback.manuscript !== text)
+    stopAudio("Playback stopped because the draft changed.");
   if (ed.value !== text) {
     extras = [];
     let y = ed.scrollTop;
@@ -840,7 +843,7 @@ function log() {
 function switchThread(i) {
   discardAudio();
   $("includeFeedback").checked = false;
-  cancelVoice();
+  if (!playback?.draft) cancelVoice();
   threads[current].draft = $("ask").value;
   current = i;
   $("ask").value = threads[i].draft;
@@ -857,21 +860,29 @@ function speak(t) {
   let u = new SpeechSynthesisUtterance(t);
   u.lang = "en-GB";
   u.onend = u.onerror = () => {
-    $("speak").textContent = "Listen";
+    $("speak").textContent = "Listen to reply";
   };
   $("speak").textContent = "Stop";
   reader.speak(u);
 }
+$("readAloud").onclick = () => {
+  if (playback?.draft) return pauseOrResume();
+  counts();
+  const source = scopeNow().map(([a, b]) => text.slice(a, b)).join("\n\n");
+  readVoice(source, true);
+};
+$("stopReading").onclick = $("stopReply").onclick = () =>
+  stopAudio("Playback stopped.");
 $("speak").onclick = () => {
-  if (audioOut) return stopAudio();
+  if (playback && !playback.draft) return pauseOrResume();
   if (reader?.speaking) {
     reader.cancel();
-    $("speak").textContent = "Listen";
+    $("speak").textContent = "Listen to reply";
     return;
   }
-  let t = threads[current].messages.at(-1)?.[1];
+  const t = threads[current].messages.findLast(([mine]) => !mine)?.[1];
   if (t) speak(t);
-  else tell("Send a message to get a simulated reply.");
+  else tell("No conversation reply to read yet.");
 };
 function send(read = false) {
   if (speech) cancelVoice();
@@ -905,7 +916,7 @@ function cancelVoice() {
   discardAudio();
   stopAudio();
   reader?.cancel();
-  $("speak").textContent = "Listen";
+  $("speak").textContent = "Listen to reply";
   if (speech) {
     let s = speech;
     speech = null;
@@ -1412,7 +1423,7 @@ if (window.studioDev) {
     clearTimeout(retry);
     if (blocked) return;
     if (
-      !ready || busy || pending || job || recording || speech || audioOut ||
+      !ready || busy || pending || job || recording || speech || playback ||
       reader?.speaking || drag !== null || $("modal").open ||
       Date.now() - lastInput < 800
     ) {

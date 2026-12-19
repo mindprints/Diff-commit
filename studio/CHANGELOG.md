@@ -1,5 +1,12 @@
 # Studio changelog
 
+## Hear the writing · 19 December 2026
+
+- **Read aloud** sits beside the scope in Editor, including in Write mode. It reads selected passages in manuscript order or the entire draft when nothing is selected. **Listen to reply** reads the latest reply in Conversation.
+- Both controls use the chosen OpenRouter speech model and voice. Studio removes common Markdown formatting from the speech copy and sends long readings in successive parts, preferring paragraph and sentence breaks. Pause, resume or stop playback without changing the manuscript, selection or undo history.
+- Editing or switching drafts stops playback. Late responses are ignored. If a part fails, Studio identifies the part, model and voice and stops the queue.
+- Verified with 33 passing browser and provider tests and one Electron reload test. A 10,567-character sample reached its final sentence in three requests. A short synthetic passage produced live OpenRouter audio in Electron. The long playback check reused that MP3 to exercise the queue without submitting a manuscript.
+
 ## Development branch reviewed 19 December 2026
 
 - Local development supports a separate profile and delayed interface reloads. See [README.md](README.md) for startup, test commands and changes requiring restart.

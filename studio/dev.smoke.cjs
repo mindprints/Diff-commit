@@ -10,7 +10,7 @@ test("Studio Dev waits for dialogs and restores saved work after a UI change", a
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "studio-reload-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
   for (const name of [
-    "main.cjs", "preload.cjs", "router.cjs", "Studio-Trial.html", "ai.js", "editor.js",
+    "main.cjs", "preload.cjs", "router.cjs", "Studio-Trial.html", "ai.js", "reading.js", "editor.js",
     "node_modules/diff/dist/diff.min.js", "node_modules/jszip/dist/jszip.min.js",
   ]) {
     const file = path.join(dir, name);

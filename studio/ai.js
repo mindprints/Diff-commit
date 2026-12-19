@@ -15,7 +15,6 @@ let active = false,
   job = null,
   libraryModels = [],
   candidate = "",
-  audioOut,
   recording,
   networkStatus = "";
 const builtins = {
@@ -66,6 +65,9 @@ function rebuild(name) {
     ? "AI · " + config.model.split("/").pop()
     : "Connect AI";
   $("connection").title = active ? config.model : "OpenRouter settings";
+  $("readAloud").title = active
+    ? "Send this scope to " + config.tts + " via OpenRouter · " + config.voice
+    : "Connect AI to read the manuscript aloud";
   $("chatLabel").textContent = active
     ? "Current thread · " + config.model
     : "Practice replies";
@@ -94,7 +96,7 @@ function voiceSettings(p) {
     field.add(new Option(config[id], config[id]));
     return field;
   }
-  const tts = select("Speech model · Listen", "tts"),
+  const tts = select("Speech model · Read aloud and Listen to reply", "tts"),
     voice = select("Voice", "voice"),
     stt = select("Transcription model · Dictate and Talk", "stt");
   const hint = add(adv, "small", "");
@@ -122,7 +124,7 @@ function voiceSettings(p) {
       const voices = () => speech.find((m) => m.id === tts.value)?.voices ?? [];
       options(voice, voices());
       tts.onchange = () => options(voice, voices(), false);
-      hint.textContent = "Listen uses MP3. Choose a voice from the selected model’s list.";
+      hint.textContent = "Read aloud and Listen to reply use the same speech model and voice.";
     } catch {
       hint.textContent = "Could not load voice models. Close and reopen this section to retry.";
     } finally {
@@ -242,6 +244,7 @@ function settings() {
     "primary",
   );
   btn(buttons, "Forget key", async () => {
+    stopAudio();
     await bridge.call("forget");
     active = false;
     rebuild("Spelling");
@@ -460,6 +463,7 @@ async function requestWork(kind, q, read = false, web = false) {
     !image && kind !== "chat" && $("includeFeedback").checked
       ? thread.messages.filter((m) => !m[0] && m[2]).at(-1)?.[1]
       : "";
+  stopAudio();
   const task = (job = { cancelled: false });
   let spokenReply;
   $("cancelAI").hidden = false;
@@ -629,40 +633,6 @@ async function archive() {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
-function stopAudio() {
-  if (audioOut) {
-    audioOut.pause();
-    audioOut = null;
-  }
-  $("speak").textContent = "Listen";
-}
-async function readVoice(t) {
-  if (job) return tell("Finish the current request first.");
-  const task = (job = {});
-  $("cancelAI").hidden = false;
-  try {
-    stopAudio();
-    tell("Preparing speech…");
-    const data = await bridge.call("speech", {
-      model: config.tts,
-      input: t.slice(0, 4000),
-      voice: config.voice,
-      response_format: "mp3",
-    });
-    if (task.cancelled) return;
-    audioOut = new Audio("data:audio/mpeg;base64," + data);
-    audioOut.onended = stopAudio;
-    await audioOut.play();
-    $("speak").textContent = "Stop";
-    tell("Reading up to 4,000 characters.");
-  } catch (e) {
-    stopAudio();
-    tell(voiceError(e));
-  } finally {
-    job = null;
-    $("cancelAI").hidden = true;
-  }
-}
 function voiceError(error) {
   return error.message.replace(/^Error invoking remote method 'studio:request': (Error: )?/, "");
 }
@@ -792,7 +762,9 @@ function discardAudio() {
   }
 }
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") discardAudio();
+  if (e.key !== "Escape") return;
+  discardAudio();
+  if (!$("modal").open && menu.hidden) stopAudio("Playback stopped.");
 });
 function initAI() {
   $("connection").onclick = settings;
@@ -841,10 +813,11 @@ async function resumeAI(saved) {
     } catch (e) {
       tell(e.message);
     }
+  const retired = config.tts === "openai/gpt-4o-mini-tts-2025-12-15";
+  if (retired) Object.assign(config, defaultSpeech);
   rebuild(saved);
-  if (config.tts === "openai/gpt-4o-mini-tts-2025-12-15") {
-    Object.assign(config, defaultSpeech);
-    tell("The previous speech model is unavailable. Listen now uses ElevenLabs Flash v2.5 · George. Change it in AI settings.");
+  if (retired) {
+    tell("The previous speech model is unavailable. Speech now uses ElevenLabs Flash v2.5 · George. Change it in AI settings.");
     persist();
   }
 }

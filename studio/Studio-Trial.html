@@ -346,6 +346,27 @@
       width: 16px;
       height: 18px;
     }
+    .playback {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .playback button {
+      padding: 4px 8px;
+      font-size: 13px;
+    }
+    .night .playback .voice {
+      background: #164838;
+      border-color: #428577;
+      color: #b7fae6;
+    }
+    .playback .voice:hover {
+      background: #c6eee5;
+      color: #064840;
+    }
+    #editor > .row:last-child {
+      flex-shrink: 0;
+    }
     .send {
       padding: 9px 12px;
       border-top: 1px solid #e0e9f1;
@@ -783,6 +804,11 @@
           <small id="count"></small><span class="space"></span
           ><small id="scope"></small
           ><button id="clearSel">Clear selection</button>
+          <span class="playback">
+            <button id="readAloud" class="voice" aria-describedby="scope"
+              title="Read this scope using the speech model and voice in AI settings">Read aloud</button>
+            <button id="stopReading" hidden>Stop</button>
+          </span>
         </div>
       </section>
       <div class="grip" id="leftGrip" title="Resize editor and prompt"></div>
@@ -876,7 +902,10 @@
           <b>Conversation</b><span class="space"></span
           ><select id="thread" aria-label="Conversation"></select
           ><button id="plus" title="New conversation">＋</button
-          ><button id="speak" title="Read or stop last reply">Listen</button>
+          ><span class="playback">
+            <button id="speak" title="Read the last conversation reply">Listen to reply</button>
+            <button id="stopReply" hidden>Stop</button>
+          </span>
         </div>
         <div class="scroll" id="log" aria-live="polite"></div>
         <div class="row send">
@@ -918,5 +947,6 @@
   <script src="node_modules/diff/dist/diff.min.js"></script>
   <script src="node_modules/jszip/dist/jszip.min.js"></script>
   <script src="ai.js"></script>
+  <script src="reading.js"></script>
   <script src="editor.js"></script>
 </html>
