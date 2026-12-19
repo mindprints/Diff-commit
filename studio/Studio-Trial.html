@@ -682,9 +682,47 @@
     #log {
       overflow-wrap: anywhere;
     }
+    #articleBar {
+      background: white;
+      padding: 6px 14px;
+    }
+    .night #articleBar {
+      background: #192639;
+    }
+    #draftTitle {
+      max-width: min(28vw, 360px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #starter button:disabled {
+      opacity: 1;
+      color: #506077;
+      background: #e9edf4;
+    }
+    #starter button:not(:disabled):hover {
+      background: #d2e1ff;
+    }
+    #starter button {
+      font-weight: 600;
+    }
+    #articleBar button {
+      font-size: 14px;
+    }
+    @media (max-width: 1100px) {
+      #draftTitle {
+        max-width: 160px;
+      }
+      #articleBar {
+        padding: 4px;
+      }
+      #articleBar button {
+        font-size: 13px;
+        padding: 5px;
+      }
+    }
   </style>
   <header>
-    <strong>Studio <i>0.2</i></strong
+    <strong>Studio <i>0.2.1</i></strong
     ><span class="space"></span>
     <nav id="presets"></nav>
     <span class="space"></span><small id="state">Opening…</small
@@ -699,6 +737,14 @@
       <option value="sv-SE">Svenska</option></select
     ><button id="help">Help</button>
   </header>
+  <div id="articleBar" class="row">
+    <button id="newDraft" class="primary">＋ New draft</button>
+    <small>Local draft</small
+    ><button id="draftTitle" title="Rename draft"></button>
+    <span class="space"></span>
+    <small id="liveHint">Connect AI to enable</small>
+    <div id="starter"></div>
+  </div>
   <main id="workspace">
     <div class="col" id="left">
       <section id="editor">
@@ -714,7 +760,7 @@
               aria-expanded="false"
               aria-controls="promptChoices"
             >
-              ▾
+              Prompts ▾
             </button>
             <div id="promptChoices" hidden></div>
           </div>
@@ -728,6 +774,7 @@
           <textarea
             id="ed"
             aria-label="Manuscript"
+            placeholder="Type your notes here, or import a copy from D&amp;C…"
             spellcheck="false"
           ></textarea>
         </div>
@@ -745,12 +792,11 @@
         </div>
 
         <div class="row tools">
-          <div id="starter" hidden></div>
           <label id="includeLabel" hidden
             ><input type="checkbox" id="includeFeedback" /> Include latest
             reply</label
           ><button id="context">Author note</button
-          ><button id="pins">Prompts</button>
+          ><button id="pins">Pinned prompts</button>
         </div>
         <textarea
           id="instruction"
