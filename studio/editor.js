@@ -77,8 +77,8 @@ function dialog(title, t = "") {
 $("closeDlg").onclick = () => $("modal").close();
 $("help").onclick = () =>
   dialog(
-    "Studio 0.2",
-    "Use the five presets or drag the dividers. Double arrow maximises a panel. Restore collapsed panels from the footer. Select a passage, then Ctrl-drag another to add it. Hover over the selection count to check the passages. Formatting applies to the current selection. In Editor, use the arrow to choose a prompt, then click its name to run it. Run a preset to start a new review of the current draft. Manual changes retire overlapping suggestions. Commit names a local version. Use Export to keep an independent Markdown file. Use Preview to jump to a word. Conversations have separate message histories. Speech recognition depends on browser permissions and may use an online service. Connect AI loads OpenRouter settings. Check claims can request web searches. Verify references yourself. Skeleton draft is a single proposal; click All AI to adopt it or retain the notes. ZIP includes inserted illustrations. This trial uses a single local workspace. No Drive sync.",
+    "Studio 0.2.1",
+    "New draft creates a blank document and a fresh conversation. The three article actions above the panels become available when connected. Use the five presets or drag the dividers. Double arrow maximises a panel. Restore collapsed panels from the footer. Select a passage, then Ctrl-drag another to add it. Hover over the selection count to check the passages. Formatting applies to the current selection. In Editor, use the arrow to choose a prompt, then click its name to run it. Run a preset to start a new review of the current draft. Manual changes retire overlapping suggestions. Commit names a local version. Use Export to keep an independent Markdown file. Use Preview to jump to a word. Conversations have separate message histories. Speech recognition depends on browser permissions and may use an online service. Connect AI loads OpenRouter settings. Check claims can request web searches. Verify references yourself. Skeleton draft is a single proposal; click All AI to adopt it or retain the notes. ZIP includes inserted illustrations. This trial uses a single local workspace. No Drive sync.",
   );
 let speech = null,
   reader = window.speechSynthesis;
@@ -221,6 +221,74 @@ for (let para of paragraphs) {
   }
 }
 
+const sampleText = text,
+  sampleEdits = structuredClone(edits);
+let draftName = "Untitled",
+  draftEpoch = 0;
+function titleDraft(name) {
+  draftName = name.trim() || "Untitled";
+  $("draftTitle").textContent = draftName;
+  $("draftTitle").title = draftName + " · Click to rename";
+  document.title = draftName + " — Studio 0.2.1";
+}
+function invalidateDraft() {
+  draftEpoch++;
+  if (job) {
+    job.cancelled = true;
+    bridge?.cancel();
+  }
+  discardAudio();
+  cancelVoice();
+  extras = [];
+  edits = [];
+  pos = 0;
+  mode = 0;
+  $("includeFeedback").checked = false;
+  $("instruction").value = "";
+  $("artPrompt").value = "";
+  $("file").value = "";
+  $("art").hidden = true;
+  $("art").removeAttribute("src");
+  candidate = "";
+  $("insertArt").disabled = $("saveArt").disabled = true;
+  config.note = "";
+}
+function freshThread(name) {
+  threads.push({ name, draft: "", messages: [] });
+  switchThread(threads.length - 1);
+}
+function archiveWorkingDraft() {
+  if (!text.trim()) return;
+  checkpoint("Before leaving " + draftName);
+  if (versions.at(-1)?.text !== text)
+    versions.push({
+      name: draftName + " · autosaved",
+      text,
+      time: Date.now(),
+      draftName,
+    });
+}
+function startBlank(name) {
+  if (blocked || !ready)
+    return tell(
+      "Please export your work before resolving the storage warning.",
+    );
+  archiveWorkingDraft();
+  invalidateDraft();
+  stack = [];
+  text = "";
+  titleDraft(name);
+  freshThread(name);
+  reveal(0);
+  tab(0);
+  ed.focus();
+  persist();
+  tell("Blank draft ready. Previous text remains in version history.");
+}
+$("newDraft").onclick = () =>
+  naming("New draft · keep previous text in history", "Untitled", startBlank);
+$("draftTitle").onclick = () =>
+  naming("Rename local draft", draftName, titleDraft);
 function remember() {
   stack.push(JSON.stringify({ text, edits, mode, pos }));
   if (stack.length > 120) stack.shift();
@@ -228,6 +296,20 @@ function remember() {
 const val = (e) => e.v[e.choice ?? mode];
 function modify(s) {
   if (text === s) return;
+  if (!s.length) {
+    checkpoint("Before clearing " + draftName);
+    draftEpoch++;
+    if (job) {
+      job.cancelled = true;
+      bridge?.cancel();
+    }
+    edits = [];
+    pos = 0;
+    mode = 0;
+    extras = [];
+    text = "";
+    return;
+  }
   let a = 0,
     b = 0,
     m = Math.min(text.length, s.length);
@@ -236,6 +318,7 @@ function modify(s) {
   let end = text.length - b,
     delta = s.length - text.length;
   edits = edits.filter((e) => {
+    if (!val(e).length && a <= e.start && e.start <= end) return false;
     if (e.start >= end) {
       e.start += delta;
       return true;
@@ -408,6 +491,14 @@ function paint() {
     );
   if (view === 1) preview();
 }
+ed.addEventListener("keydown", (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a") {
+    event.preventDefault();
+    extras = [];
+    ed.select();
+    counts();
+  }
+});
 ed.oninput = () => {
   extras = [];
   remember();
@@ -587,7 +678,15 @@ for (let t of ["H1", "H2", "H3", "H4", "H5", "B", "I", "• List", "❝ Quote"])
     ed.focus();
     ed.oninput();
   });
-versions.push({ name: "First draft", text });
+function loadExample() {
+  if (text || versions.length) return;
+  text = sampleText;
+  edits = structuredClone(sampleEdits);
+  titleDraft("Bookshop · example");
+  versions.push({ name: "First draft", text, draftName });
+  tab(0);
+  persist();
+}
 const rules = {
   Spelling: [
     ["bookseler", "bookseller"],
@@ -663,6 +762,8 @@ execute.onclick = () => {
 };
 $("run").onclick = () => runPrompt();
 function runPrompt(presetName) {
+  if (!text.trim())
+    return tell("Type or import your notes before running a prompt.");
   if (speech) cancelVoice();
   if (active) {
     const [kind, q] = presetName
@@ -723,36 +824,7 @@ function runPrompt(presetName) {
       " suggestions · Author-first. Undo returns to your last review.",
   );
 }
-let threads = [
-    {
-      name: "Editorial review",
-      draft: "",
-      messages: [
-        [1, "Does repeating the opening line work?"],
-        [
-          0,
-          "Keep “I miss the train.” The repetition gives it a new meaning. Try reading it aloud alongside the suggested rewrite.",
-        ],
-      ],
-    },
-    {
-      name: "Setting",
-      draft: "",
-      messages: [
-        [
-          0,
-          "A platform announcement could bring the reader back to the station before the last line.",
-        ],
-      ],
-    },
-    {
-      name: "Counterarguments",
-      draft: "",
-      messages: [
-        [0, "Is the narrator really late by accident? Let the reader decide."],
-      ],
-    },
-  ],
+let threads = [{ name: "Notes", draft: "", messages: [] }],
   current = 0;
 function log() {
   let p = $("log");
@@ -938,7 +1010,9 @@ for (let [id, target] of [
     }
   };
 }
-threads.forEach((t) => (t.demo = true));
+text = "";
+edits = [];
+titleDraft("Untitled");
 initAI();
 switchThread(0);
 tab(0);
@@ -960,6 +1034,7 @@ function snapshot() {
   threads[current].draft = $("ask").value;
   return {
     text,
+    draftName,
     mode,
     edits,
     pos,
@@ -1043,6 +1118,7 @@ function checkpoint(name) {
   checkpoints.push({
     name,
     text,
+    draftName,
     time: Date.now(),
     edits: structuredClone(edits),
     mode,
@@ -1053,11 +1129,21 @@ function restore(v) {
   $("includeFeedback").checked = false;
   checkpoint("Before restore");
   remember();
+  if (v.draftName && v.draftName !== draftName) {
+    invalidateDraft();
+    titleDraft(v.draftName);
+    freshThread(v.draftName);
+  }
   text = v.text;
   edits = structuredClone(v.edits || []);
   mode = v.mode ?? 0;
   pos = 0;
-  versions.push({ name: "Restored " + v.name, text, time: Date.now() });
+  versions.push({
+    name: "Restored " + v.name,
+    text,
+    draftName,
+    time: Date.now(),
+  });
   paint();
   $("modal").close();
   persist();
@@ -1088,7 +1174,7 @@ $("plus").onclick = () =>
 $("save").onclick = () =>
   naming("Name this version", "Draft " + (versions.length + 1), (name) => {
     checkpoint("Before commit");
-    versions.push({ name, text, time: Date.now() });
+    versions.push({ name, text, draftName, time: Date.now() });
     remember();
     edits = [];
     paint();
@@ -1150,6 +1236,7 @@ $("import").onclick = () => {
     i.accept = ext;
     return i;
   }
+  const nameInput = field(p, "Local draft name (optional)", "importTitle", "");
   const doc = file("Manuscript", ".md,.txt"),
     history = file("Optional version history", ".json"),
     error = add(p, "p", "");
@@ -1162,7 +1249,7 @@ $("import").onclick = () => {
         stamp = serial;
       try {
         if (!draft) throw Error("Choose a manuscript first.");
-        const body = await draft.text(),
+        const body = (await draft.text()).replace(/\r\n?/g, "\n"),
           entries = source ? JSON.parse(await source.text()) : [];
         if (
           !Array.isArray(entries) ||
@@ -1170,29 +1257,31 @@ $("import").onclick = () => {
         )
           throw Error("Invalid D&C history. Draft unchanged.");
         if (stamp !== serial || !$("modal").open || !p.contains(doc)) return;
-        checkpoint("Before import");
+        archiveWorkingDraft();
+        invalidateDraft();
+        titleDraft(
+          nameInput.value.trim() || draft.name.replace(/\.(md|txt)$/i, ""),
+        );
+
         stack = [];
         cancelVoice();
         versions.push(
           ...entries.map((e) => ({
-            name: draft.name + " · " + e.commitNumber,
+            name: draftName + " · " + e.commitNumber,
+            draftName,
             time: e.timestamp,
             text: e.content,
           })),
         );
-        versions.push({ name: draft.name, text: body, time: Date.now() });
-        $("includeFeedback").checked = false;
-        config.note = "";
-        candidate = "";
-        $("art").hidden = true;
-        $("insertArt").disabled = $("saveArt").disabled = true;
+        versions.push({
+          name: draftName,
+          draftName,
+          text: body,
+          time: Date.now(),
+        });
         text = body;
-        edits = [];
-        pos = 0;
-        mode = 0;
-        threads.push({ name: draft.name, draft: "", messages: [] });
-        switchThread(threads.length - 1);
-        $("instruction").value = "";
+        freshThread(draftName);
+        reveal(0);
         $("modal").close();
         tab(1);
         persist();
@@ -1241,6 +1330,18 @@ function boot() {
               view,
             } = s);
             current = s.current;
+            titleDraft(
+              s.draftName ||
+                (s.text === sampleText
+                  ? "Bookshop · example"
+                  : "Recovered draft"),
+            );
+            if (!text) {
+              edits = [];
+              pos = 0;
+              mode = 0;
+            }
+
             if (s.config) Object.assign(config, s.config);
             else threads.forEach((t) => (t.demo = true));
             $("ask").value = threads[current].draft;
