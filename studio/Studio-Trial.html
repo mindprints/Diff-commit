@@ -221,14 +221,44 @@
       background: #21499c;
       color: white;
     }
-    #ed {
+    #writingSurface {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      max-width: 950px;
+      align-self: center;
+      min-height: 115px;
+      isolation: isolate;
+    }
+    #ed,
+    #selectionLayer {
+      position: absolute;
+      inset: 0;
+      height: 100%;
+      width: 100%;
       font:
         17px/1.65 Consolas,
         monospace;
       padding: 18px 5%;
-      max-width: 950px;
-      align-self: center;
-      min-height: 115px;
+      white-space: pre-wrap;
+      overflow-wrap: break-word;
+      tab-size: 8;
+    }
+    #ed {
+      background: transparent;
+    }
+    #selectionLayer {
+      overflow: hidden;
+      pointer-events: none;
+      user-select: none;
+      color: transparent;
+    }
+    #selectionLayer mark {
+      color: transparent;
+      background: #b9daff;
+    }
+    .night #selectionLayer mark {
+      background: #315c89;
     }
     #ed::placeholder,
     textarea::placeholder {
@@ -621,7 +651,14 @@
           ><button id="hist" title="Show version history"></button>
         </div>
         <div class="row tools" id="bar"></div>
-        <textarea id="ed" aria-label="Manuscript" spellcheck="false"></textarea>
+        <div id="writingSurface">
+          <div id="selectionLayer" aria-hidden="true"></div>
+          <textarea
+            id="ed"
+            aria-label="Manuscript"
+            spellcheck="false"
+          ></textarea>
+        </div>
         <div class="row">
           <small id="count"></small><span class="space"></span
           ><small id="scope"></small
@@ -1030,7 +1067,7 @@
     }
     let extras = [];
     function ranges() {
-      const parts = extras.slice();
+      const parts = extras.map((pair) => pair.slice());
       if (ed.selectionStart !== ed.selectionEnd)
         parts.push([ed.selectionStart, ed.selectionEnd]);
       let merged = [];
@@ -1040,6 +1077,34 @@
         else merged.push([a, b]);
       }
       return merged;
+    }
+    // Keep the native textarea in charge of selection, typing and accessibility.
+    // The matching layer paints only the backgrounds of the selected ranges.
+    const layer = $("selectionLayer");
+    function alignHighlights() {
+      layer.scrollTop = ed.scrollTop;
+      layer.scrollLeft = ed.scrollLeft;
+    }
+    function sizeHighlights() {
+      layer.style.width = ed.clientWidth + "px";
+      layer.style.height = ed.clientHeight + "px";
+      alignHighlights();
+    }
+    new ResizeObserver(sizeHighlights).observe(ed);
+    ed.addEventListener("scroll", alignHighlights);
+    function paintHighlights(parts) {
+      layer.replaceChildren();
+      if (!parts.length) return;
+      let last = 0;
+      for (const [a, b] of parts) {
+        layer.append(ed.value.slice(last, a));
+        add(layer, "mark", ed.value.slice(a, b));
+        last = b;
+      }
+      layer.append(
+        ed.value.slice(last) + (ed.value.endsWith("\n") ? "\u200b" : ""),
+      );
+      sizeHighlights();
     }
     function counts() {
       const parts = ranges(),
@@ -1054,11 +1119,13 @@
         .map(([a, b]) => text.slice(a, b))
         .join("\n…\n");
       $("clearSel").hidden = !n;
+      paintHighlights(parts);
     }
     ed.onmousedown = (e) => {
       if (e.ctrlKey || e.metaKey) extras = ranges();
       else extras = [];
     };
+    ed.addEventListener("selectionchange", counts);
     ed.onselect = ed.onkeyup = ed.onclick = counts;
     $("clearSel").onclick = () => {
       extras = [];
