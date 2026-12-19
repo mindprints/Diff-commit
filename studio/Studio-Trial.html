@@ -234,6 +234,7 @@
       isolation: isolate;
     }
     #ed,
+    #reviewLayer,
     #selectionLayer {
       position: absolute;
       inset: 0;
@@ -250,6 +251,7 @@
     #ed {
       background: transparent;
     }
+    #reviewLayer,
     #selectionLayer {
       overflow: hidden;
       pointer-events: none;
@@ -690,10 +692,6 @@
       flex-wrap: wrap;
       gap: 4px;
     }
-    #starter button {
-      color: #254cac;
-      background: #ebf1ff;
-    }
     #artPrompt {
       min-height: 90px;
       border: 1px solid #91a6be;
@@ -715,17 +713,6 @@
       max-width: min(28vw, 360px);
       overflow: hidden;
       text-overflow: ellipsis;
-    }
-    #starter button:disabled {
-      opacity: 1;
-      color: #506077;
-      background: #e9edf4;
-    }
-    #starter button:not(:disabled):hover {
-      background: #d2e1ff;
-    }
-    #starter button {
-      font-weight: 600;
     }
     #articleBar button {
       font-size: 14px;
@@ -764,6 +751,16 @@
       footer[data-stage="busy"] #activity::before {animation:none}
     }
     #elapsed { font-variant-numeric:tabular-nums }
+    #reviewLayer span { background:#ffe29a; color:transparent; box-shadow:inset 0 -2px #af6b0a }
+    .night #reviewLayer span { background:#76501a; box-shadow:inset 0 -2px #ffd375 }
+    #reviewLayer span:empty { border-left:3px solid #d78305; margin-right:-3px }
+    #fmt { padding:2px 5px; font-size:17px }
+    #destination { max-width:135px }
+    #promptLabel { flex:0 1 auto; min-width:0 }
+    .choice > * { pointer-events:none }
+    .choice [data-empty] { text-decoration:none; font-style:italic }
+    #body h3 { margin:14px 0 3px }
+    #body h3 + p { margin:0 }
   </style>
   <header>
     <strong>Studio <i>0.2.1</i></strong
@@ -793,7 +790,7 @@
     <div class="col" id="left">
       <section id="editor">
         <div class="row head">
-          <b>Editor</b><span class="space"></span>
+          <b>Editor</b><button id="fmt" class="flat" aria-controls="bar" aria-expanded="true" aria-label="Toggle Markdown toolbar">▾</button><span class="space"></span>
           <div class="split">
             <button id="executePrompt" title="Run selected prompt">
               Spelling</button
@@ -804,16 +801,16 @@
               aria-expanded="false"
               aria-controls="promptChoices"
             >
-              Prompts ▾
+              ▾
             </button>
             <div id="promptChoices" hidden></div>
           </div>
-          <button id="fmt">Format</button
-          ><button id="save" class="primary">Commit</button
+          <button id="save" class="primary">Commit</button
           ><button id="hist" title="Show version history"></button>
         </div>
         <div class="row tools" id="bar"></div>
         <div id="writingSurface">
+          <div id="reviewLayer" aria-hidden="true"></div>
           <div id="selectionLayer" aria-hidden="true"></div>
           <textarea
             id="ed"
@@ -849,13 +846,16 @@
         </div>
         <textarea
           id="instruction"
-          aria-label="Editing instruction"
+          aria-label="Custom instruction"
           placeholder="Type or dictate a custom instruction…"
         ></textarea>
         <div class="row send">
           <small id="promptLabel">Practice mode</small
           ><span class="space"></span
-          ><button class="primary" id="run">Propose edits ↗</button>
+          ><select id="destination" aria-label="Prompt result" title="Choose where this custom prompt sends its result">
+            <option value="edit">Diff</option>
+            <option value="report">Conversation</option>
+          </select><button class="primary" id="run">Run prompt</button>
         </div>
       </section>
     </div>
@@ -873,7 +873,7 @@
           ><select id="level" aria-label="Review unit">
             <option>Word</option>
             <option>Sentence</option>
-            <option>Paragraph</option></select
+            <option>Paragraph</option><option>Block</option></select
           ><span class="space"></span><button id="undo">Undo</button
           ><button id="previous" aria-label="Previous change">←</button
           ><small id="which"></small
@@ -881,7 +881,7 @@
         </div>
         <div class="scroll" id="diff"></div>
         <div class="row" id="actions">
-          <button id="locate">Find in editor</button><span class="space"></span
+          <span class="space"></span
           ><button id="allOld">All original</button
           ><button id="allNew">All AI</button>
         </div>
@@ -973,4 +973,3 @@
   <script src="reading.js"></script>
   <script src="editor.js"></script>
 </html>
-
