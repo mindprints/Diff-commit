@@ -529,6 +529,60 @@
         gap: 4px;
       }
     }
+
+    .split {
+      display: inline-flex;
+      position: relative;
+    }
+    .split > button {
+      background: #e8efff;
+      color: #20479a;
+      border-color: #aec5f3;
+    }
+    .split > button:hover {
+      background: #d2e1ff;
+    }
+    #executePrompt {
+      border-radius: 7px 0 0 7px;
+    }
+    #choosePrompt {
+      border-radius: 0 7px 7px 0;
+      border-left: 0;
+      min-width: 30px;
+    }
+    #promptChoices {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      z-index: 5;
+      min-width: 155px;
+      background: white;
+      border: 1px solid #adbdd2;
+      border-radius: 9px;
+      padding: 4px;
+      box-shadow: 0 5px 16px #13295229;
+    }
+    #promptChoices button {
+      display: block;
+      width: 100%;
+      text-align: left;
+      border: none;
+    }
+    #promptChoices [aria-pressed="true"]::after {
+      content: "✓";
+      float: right;
+    }
+    .night #promptChoices {
+      background: #192639;
+    }
+    .night .split > button {
+      background: #28457b;
+      color: white;
+      border-color: #587aba;
+    }
+    .night .split > button:hover {
+      background: #365897;
+    }
   </style>
   <header>
     <strong>Studio <i>0.1</i></strong
@@ -547,8 +601,22 @@
     <div class="col" id="left">
       <section id="editor">
         <div class="row head">
-          <b>Editor</b><span class="space"></span
-          ><button id="fmt">Format</button
+          <b>Editor</b><span class="space"></span>
+          <div class="split">
+            <button id="executePrompt" title="Run selected prompt">
+              Spelling</button
+            ><button
+              id="choosePrompt"
+              aria-label="Choose a standard prompt"
+              title="Choose a standard prompt"
+              aria-expanded="false"
+              aria-controls="promptChoices"
+            >
+              ▾
+            </button>
+            <div id="promptChoices" hidden></div>
+          </div>
+          <button id="fmt">Format</button
           ><button id="save" class="primary">Commit</button
           ><button id="hist" title="Show version history"></button>
         </div>
@@ -566,14 +634,14 @@
           <b>Prompt</b><span class="space"></span><small id="target"></small
           ><button class="voice" id="dict">Dictate</button>
         </div>
-        <div class="row tools" id="quick"></div>
+
         <textarea
           id="instruction"
           aria-label="Editing instruction"
-          placeholder="Type or dictate an instruction, or choose a preset…"
+          placeholder="Type or dictate a custom instruction…"
         ></textarea>
         <div class="row send">
-          <small>Sample rules · review before applying</small
+          <small>Trial · limited to simulated edits</small
           ><span class="space"></span
           ><button class="primary" id="run">Propose edits ↗</button>
         </div>
@@ -753,7 +821,7 @@
     $("help").onclick = () =>
       dialog(
         "Trying the studio",
-        "Use the five presets or drag the dividers. Double arrow maximises a panel. Restore collapsed panels from the footer. Select a passage, then Ctrl-drag another to add it. Hover over the selection count to check the passages. Formatting applies to the current selection. Run a preset to start a new review of the current draft. Manual changes retire overlapping suggestions. Commit names a local version. Use Export to keep an independent Markdown file. Use Preview to jump to a word. Conversations have separate message histories. Speech recognition depends on browser permissions and may use an online service. No live AI is connected. This trial uses a single local workspace. No Drive sync.",
+        "Use the five presets or drag the dividers. Double arrow maximises a panel. Restore collapsed panels from the footer. Select a passage, then Ctrl-drag another to add it. Hover over the selection count to check the passages. Formatting applies to the current selection. In Editor, use the arrow to choose a prompt, then click its name to run it. Run a preset to start a new review of the current draft. Manual changes retire overlapping suggestions. Commit names a local version. Use Export to keep an independent Markdown file. Use Preview to jump to a word. Conversations have separate message histories. Speech recognition depends on browser permissions and may use an online service. No live AI is connected. This trial uses a single local workspace. No Drive sync.",
       );
     let speech = null,
       reader = window.speechSynthesis;
@@ -1255,27 +1323,79 @@
         ["to do the shopping", "to shop"],
         ["in order to", "to"],
       ],
-      "Sample edits": changes.map((e) => e.v),
+      Polish: changes.map((e) => e.v),
     };
-    for (let name of Object.keys(rules))
-      btn($("quick"), name, () => {
-        $("instruction").value = name;
+    const picker = $("choosePrompt"),
+      menu = $("promptChoices"),
+      execute = $("executePrompt");
+    function selectPrompt(name) {
+      execute.textContent = name;
+      execute.title = "Run " + name + " on the selection or entire draft";
+      for (const option of menu.children)
+        option.setAttribute(
+          "aria-pressed",
+          String(option.textContent === name),
+        );
+    }
+    function showMenu(open) {
+      menu.hidden = !open;
+      picker.setAttribute("aria-expanded", String(open));
+      if (open) menu.querySelector('[aria-pressed="true"]').focus();
+    }
+    for (const name of Object.keys(rules))
+      btn(menu, name, () => {
+        selectPrompt(name);
+        showMenu(false);
+        execute.focus();
+        persist();
       });
-    $("run").onclick = () => {
+    selectPrompt("Spelling");
+    picker.onclick = () => showMenu(menu.hidden);
+    document.addEventListener("pointerdown", (e) => {
+      if (!menu.hidden && !e.target.closest(".split")) showMenu(false);
+    });
+    document.addEventListener("focusin", (e) => {
+      if (!menu.hidden && !e.target.closest(".split")) showMenu(false);
+    });
+    document.addEventListener("keydown", (e) => {
+      if (menu.hidden) return;
+      if (e.key === "Escape") {
+        showMenu(false);
+        picker.focus();
+      }
+      if (menu.contains(e.target) && ["ArrowUp", "ArrowDown"].includes(e.key)) {
+        e.preventDefault();
+        const opts = Array.from(menu.children);
+        opts[
+          (opts.indexOf(e.target) +
+            (e.key === "ArrowUp" ? -1 : 1) +
+            opts.length) %
+            opts.length
+        ].focus();
+      }
+    });
+    execute.onclick = () => {
+      showMenu(false);
+      runPrompt(execute.textContent);
+    };
+    $("run").onclick = () => runPrompt();
+    function runPrompt(presetName) {
       if (speech) cancelVoice();
       let q = $("instruction").value.trim(),
-        key = /short|concise|compress/i.test(q)
-          ? "Shorten"
-          : /uk|british/i.test(q)
-            ? "UK English"
-            : /spell|typo/i.test(q)
-              ? "Spelling"
-              : /sample|polish|review/i.test(q)
-                ? "Sample edits"
-                : "";
+        key =
+          presetName ||
+          (/short|concise|compress/i.test(q)
+            ? "Shorten"
+            : /uk|british/i.test(q)
+              ? "UK English"
+              : /spell|typo/i.test(q)
+                ? "Spelling"
+                : /sample|polish|review/i.test(q)
+                  ? "Polish"
+                  : "");
       if (!key)
         return tell(
-          "Simulated editing · choose Spelling, UK English, Shorten or Sample edits.",
+          "Simulated editing · choose Spelling, UK English, Shorten or Polish.",
         );
       let parts = ranges(),
         matches = [];
@@ -1299,7 +1419,7 @@
         }
       if (!matches.length)
         return tell(
-          "No sample rule matches this passage. Try Sample edits on the original draft.",
+          "No sample rule matches this passage. Try Polish on the original draft.",
         );
       checkpoint("Before prompt");
       remember();
@@ -1312,7 +1432,7 @@
         matches.length +
           " suggestions · Author-first. Undo returns to your last review.",
       );
-    };
+    }
     let threads = [
         {
           name: "Editorial review",
@@ -1559,6 +1679,7 @@
         scroll: ed.scrollTop,
         theme: document.body.classList.contains("night"),
         format: !$("bar").hidden,
+        activePrompt: execute.textContent,
         instruction: $("instruction").value,
       };
     }
@@ -1826,6 +1947,10 @@
                 } = s);
                 current = s.current;
                 $("ask").value = threads[current].draft;
+                if (s.activePrompt === "Sample edits")
+                  s.activePrompt = "Polish";
+                if (Object.hasOwn(rules, s.activePrompt))
+                  selectPrompt(s.activePrompt);
                 $("instruction").value = s.instruction;
                 $("level").selectedIndex = s.level;
                 $("bar").hidden = !s.format;
