@@ -72,7 +72,9 @@ function rebuild(name) {
   $("promptLabel").textContent = active
     ? "Live · " + config.model
     : "Practice mode";
-  $("starter").hidden = $("includeLabel").hidden = !active;
+  $("includeLabel").hidden = !active;
+  $("liveHint").textContent = active ? "" : "Connect AI to enable";
+  for (const button of $("starter").children) button.disabled = !active;
 }
 function field(p, label, id, value = "", type = "text") {
   const l = add(p, "label", label, "field");
@@ -396,7 +398,8 @@ async function requestWork(kind, q, read = false, web = false) {
     model = config.model,
     parts = scopeNow(),
     selected = parts.map(([a, b]) => before.slice(a, b));
-  const revisionAtStart = JSON.stringify(edits),
+  const epochAtStart = draftEpoch,
+    revisionAtStart = JSON.stringify(edits),
     oldNote = config.note;
   const report = ["report", "research", "chat"].includes(kind),
     image = kind === "image";
@@ -477,7 +480,7 @@ async function requestWork(kind, q, read = false, web = false) {
       if (image)
         body.modalities = config.imageOnly ? ["image"] : ["image", "text"];
       const res = await bridge.call("chat", body);
-      if (task.cancelled) return;
+      if (task.cancelled || epochAtStart !== draftEpoch) return;
       if (image) {
         const data = res.choices?.[0]?.message?.images?.[0]?.image_url?.url;
         if (!validImage(data))
@@ -528,6 +531,7 @@ async function requestWork(kind, q, read = false, web = false) {
       else matches.push(...differences(source, result, start));
     }
     if (
+      epochAtStart !== draftEpoch ||
       before !== text ||
       thread !== threads[current] ||
       revisionAtStart !== JSON.stringify(edits) ||
@@ -753,7 +757,7 @@ function initAI() {
     }
   };
   for (const name of ["Expand notes", "Check claims", "Skeleton draft"])
-    btn($("starter"), name, () => runPrompt(name));
+    btn($("starter"), name, () => runPrompt(name)).disabled = true;
   $("generate").onclick = () =>
     requestWork("image", $("artPrompt").value.trim());
   $("file").onchange = async (e) => {
