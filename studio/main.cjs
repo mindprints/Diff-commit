@@ -1,12 +1,14 @@
 const { app, BrowserWindow, session } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
-app.setName("Studio Trial");
-const profile = path.join(app.getPath("appData"), "mindprints-studio-trial");
+const dev = !app.isPackaged && process.argv.includes("--studio-dev");
+const channel = dev ? "dev" : "trial";
+app.setName(dev ? "Studio Dev" : "Studio Trial");
+const profile = path.join(app.getPath("appData"), "mindprints-studio-" + channel);
 fs.mkdirSync(profile, { recursive: true });
 app.setPath("userData", profile);
 app.setPath("sessionData", profile);
-app.setAppUserModelId("se.mindprints.studio.trial");
+app.setAppUserModelId("se.mindprints.studio." + channel);
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   let win;
@@ -19,7 +21,7 @@ else {
   app.whenReady().then(() => {
     const { ipcMain, safeStorage } = require("electron");
     const router = require("./router.cjs").createRouter(profile, safeStorage);
-    const partition = "persist:studio-trial";
+    const partition = "persist:studio-" + channel;
     session
       .fromPartition(partition)
       .setPermissionRequestHandler((w, perm, reply, d) =>
@@ -37,6 +39,7 @@ else {
       autoHideMenuBar: true,
       webPreferences: {
         preload: path.join(__dirname, "preload.cjs"),
+        additionalArguments: dev ? ["--studio-live-reload"] : [],
         partition,
         sandbox: true,
         contextIsolation: true,
@@ -64,6 +67,23 @@ else {
     ipcMain.on("studio:cancel", (e) => {
       if (trusted(e)) router.cancel();
     });
+    if (dev) {
+      ipcMain.on("studio:reload-ready", (e) => {
+        if (trusted(e)) win.webContents.reloadIgnoringCache();
+      });
+      // Watch the directory so atomic editor saves and Git replacements work.
+      let timer;
+      const watcher = fs.watch(__dirname, (_, name) => {
+        if (!name || !/\.(html|css|js)$|^preload\.cjs$/i.test(name)) return;
+        clearTimeout(timer);
+        timer = setTimeout(() => win.webContents.send("studio:reload"), 350);
+      });
+      watcher.on("error", (error) => console.error("Studio reload failed", error));
+      win.once("closed", () => {
+        clearTimeout(timer);
+        watcher.close();
+      });
+    }
     win.loadFile(path.join(__dirname, "Studio-Trial.html"));
   });
   app.on("window-all-closed", () => app.quit());

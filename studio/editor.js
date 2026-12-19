@@ -229,7 +229,8 @@ function titleDraft(name) {
   draftName = name.trim() || "Untitled";
   $("draftTitle").textContent = draftName;
   $("draftTitle").title = draftName + " · Click to rename";
-  document.title = draftName + " — Studio 0.2.1";
+  document.title =
+    draftName + (window.studioDev ? " — Studio Dev" : " — Studio 0.2.1");
 }
 function invalidateDraft() {
   draftEpoch++;
@@ -1359,6 +1360,7 @@ function boot() {
           }
           document.body.inert = false;
           ready = true;
+          if (window.studioDev) restoreDevSession();
           resumeAI(
             r.result ? JSON.parse(r.result.payload).activePrompt : undefined,
           );
@@ -1385,6 +1387,59 @@ ed.addEventListener("scroll", () => {
   clearTimeout(scrollTimer);
   scrollTimer = setTimeout(persist, 250);
 });
+function restoreDevSession() {
+  const saved = sessionStorage.getItem("studio-dev-session");
+  if (!saved) return;
+  sessionStorage.removeItem("studio-dev-session");
+  const state = JSON.parse(saved);
+  if (state.revision !== revision) return;
+  $("artPrompt").value = state.artPrompt;
+  if (state.candidate) showArt(state.candidate);
+  extras = state.extras;
+  for (const [id, start, end] of state.selections) {
+    const field = $(id);
+    if (!(field instanceof HTMLTextAreaElement)) continue;
+    if (id === state.focus) field.focus({ preventScroll: true });
+    field.setSelectionRange(start, end);
+  }
+  counts();
+}
+if (window.studioDev) {
+  document.querySelector("header strong i").textContent = "Dev";
+  let retry, lastInput = 0;
+  document.addEventListener("input", () => (lastInput = Date.now()));
+  window.studioDev.onReload(function reloadWhenSaved() {
+    clearTimeout(retry);
+    if (blocked) return;
+    if (
+      !ready || busy || pending || job || recording || speech || audioOut ||
+      reader?.speaking || drag !== null || $("modal").open ||
+      Date.now() - lastInput < 800
+    ) {
+      retry = setTimeout(reloadWhenSaved, 250);
+      return;
+    }
+    persist();
+    if (blocked || busy || pending) {
+      retry = setTimeout(reloadWhenSaved, 250);
+      return;
+    }
+    // Keep the intended AI scope even when focus is in the prompt panel.
+    const selections = [ed, $("instruction"), $("ask"), $("artPrompt")].map(
+      (field) => [field.id, field.selectionStart, field.selectionEnd],
+    );
+    try {
+      sessionStorage.setItem("studio-dev-session", JSON.stringify({
+        revision, selections, extras, focus: document.activeElement.id,
+        artPrompt: $("artPrompt").value, candidate,
+      }));
+    } catch {
+      tell("Automatic reload paused. Save your work before reloading manually.");
+      return;
+    }
+    window.studioDev.reload();
+  });
+}
 boot();
 function compareHistory(p) {
   const options = [...versions, { name: "Current draft", text }];

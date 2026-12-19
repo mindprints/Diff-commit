@@ -4,6 +4,8 @@
   "private": true,
   "main": "main.cjs",
   "scripts": {
+    "dev": "electron . --studio-dev",
+    "test:dev": "node --test dev.smoke.cjs",
     "start": "electron .",
     "test": "node --test *.test.cjs"
   },

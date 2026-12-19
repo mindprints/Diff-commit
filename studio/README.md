@@ -26,4 +26,11 @@ Export your existing draft before updating. Close Studio and keep the previous f
 
 ## Development
 
-From this directory use npm install and npm start. npm test runs the Chromium scenarios and provider contract tests with simulated responses. Set CHROME_PATH to a Chromium executable or install desktop Chrome. Tests do not use a paid key. The distributed app bundles Electron 45.8.2, diff 8.0.4 and JSZip 3.10.1. The standalone HTML of 0.1 is superseded by this desktop package. Opening just this HTML will not provide the desktop bridge.
+Use a separate checkout of `studio/isolated-trial`. Work in its `studio` folder. This requires Git and Node.js 22.12 or newer.
+
+1. Double-click **Studio Dev.cmd** on Windows. The first launch installs dependencies. From a terminal, run `npm ci` once and then `npm run dev`.
+2. Look for **Studio Dev** in the title bar. It uses its own profile in `%APPDATA%\mindprints-studio-dev`, including its own Windows-protected key if you choose to remember one. Import copies of manuscripts. Keep private files outside the checkout.
+3. Use **Pull Studio.cmd** or `git pull --ff-only` for updates. Saving or pulling HTML, CSS, JavaScript or preload changes in this folder reloads the interface after autosave finishes, typing pauses, dialogs close and AI requests finish. The saved workspace returns. An interface reload resets the undo stack, so commit important versions first.
+4. Restart Studio Dev after changes to `main.cjs` or `router.cjs`. For dependency changes, close Studio Dev and run `npm ci` before restarting. The existing `npm start` command opens the regular trial profile without the development watcher.
+
+Run `npm test` for the Chromium scenarios and simulated provider tests. Set `CHROME_PATH` to a Chromium executable or install desktop Chrome. Run `npm run test:dev` for an Electron reload test in a disposable copy with a temporary profile. Neither test command uses a paid key.
