@@ -294,6 +294,63 @@ test("article workflow with simulated provider boundary", async (t) => {
     await p.selectOption("#mode", "1");
     assert.equal(await p.inputValue("#ed"), "New notes");
   });
+  await t.test("Review follows changes without replacing the writer's selection", async () => {
+    await p.getByRole("button", {name:"Edit",exact:true}).click();
+    const prefix = "A paragraph of filler.\n\n".repeat(90);
+    await p.fill("#ed", prefix+"Red apple.\nGreen pear.\n\nBlue sky.");
+    await p.evaluate(() => {
+      ed.setSelectionRange(0, 4);
+      propose(["Red","Green","Blue"].map(word => ({
+        v: [word, word.toUpperCase()], choice:null, start:text.indexOf(word)
+      })), "Review test");
+    });
+    const mark = p.locator("#reviewLayer span");
+    assert.equal(await mark.textContent(), "Red");
+    assert.deepEqual(await p.evaluate(()=>ranges()), [[0,4]]);
+    assert.ok(await p.evaluate(() => {
+      const area = ed.getBoundingClientRect(), item = reviewLayer.firstElementChild.getBoundingClientRect();
+      return item.top >= area.top && item.bottom <= area.bottom;
+    }));
+    await p.selectOption("#level", {label:"Sentence"});
+    assert.equal(await mark.textContent(),"Red apple.");
+    await p.selectOption("#level", {label:"Block"});
+    assert.equal(await mark.textContent(),"Red apple.\nGreen pear.");
+    await p.locator(".alt").dblclick();
+    assert.equal(await p.textContent("#which"), "2 / 2");
+    assert.equal(await mark.textContent(),"Blue sky.");
+    assert.match(await p.inputValue("#ed"),/RED apple\.\nGREEN pear/);
+    await p.keyboard.press("ArrowLeft");
+    assert.equal(await p.textContent("#which"),"1 / 2");
+    await p.locator(".orig").click();
+    assert.equal(await p.textContent("#which"),"1 / 2");
+    await p.locator("#tabs").getByText("Preview").click();
+    assert.equal(await mark.count(),0);
+    await p.locator("#tabs").getByText("Diff").click();
+    await p.selectOption("#level",{label:"Word"});
+    await p.evaluate(()=>propose([{start:0,v:["","Start "],choice:null}],"Insertion"));
+    assert.equal(await p.textContent(".orig [data-empty]"),"∅ ");
+    assert.equal(await mark.count(),1);
+    await p.click("#fmt");
+    assert.ok(await p.isHidden("#bar"));
+    await p.click("#fmt");
+    await p.click("#help");
+    assert.match(await p.textContent("#body"),/Proofread opens Editor/);
+    await p.click("#closeDlg");
+  });
+  await t.test("Custom feedback leaves text intact and pinning copies the instruction and destination",async()=>{
+    const draft = await p.inputValue("#ed");
+    await p.selectOption("#destination","report");
+    await p.fill("#instruction","Where does this argument lose you?");
+    await p.evaluate(()=>replies.push({text:"The last line needs a transition."}));
+    await p.click("#run");
+    await p.getByText("The last line needs a transition.", {exact:false}).first().waitFor();
+    assert.equal(await p.inputValue("#ed"),draft);
+    await p.click("#pins");
+    assert.equal(await p.inputValue("#pinTask"),"Where does this argument lose you?");
+    assert.equal(await p.inputValue("#body select"),"report");
+    await p.click("#closeDlg");
+    await p.selectOption("#destination","edit");
+  });
   await t.test("retired speech default migrates and voice choices follow the model", async () => {
     await p.evaluate(() => {
       config.tts = "openai/gpt-4o-mini-tts-2025-12-15";
@@ -331,4 +388,3 @@ test("article workflow with simulated provider boundary", async (t) => {
   });
   assert.deepEqual(errors, []);
 });
-
