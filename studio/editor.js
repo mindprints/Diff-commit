@@ -55,7 +55,10 @@ data.forEach((p, i) => {
   paragraphs.push(para);
 });
 const ed = $("ed"),
-  tell = (t) => ($("status").textContent = t);
+  tell = (t) => {
+    if (!job && !playback) activity();
+    $("status").textContent = t;
+  };
 function add(p, tag, txt, c = "") {
   let e = document.createElement(tag);
   e.className = c;
@@ -1525,3 +1528,4 @@ function compareLines(a, b) {
   }
   return out;
 }
+
