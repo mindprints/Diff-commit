@@ -4,7 +4,15 @@ This is an isolated, unsigned trial. Extract the whole ZIP to a fresh folder and
 
 ## Starting fresh
 
-Export your existing draft before updating. Close Studio and keep the previous folder as a backup. Extract to the original location to retain the same app path. New draft saves the previous text in shared history, clears suggested edits and instructions, and starts a fresh conversation. Click the local draft name to rename it. A new workspace starts blank. The article actions above the panels become available once AI connects.
+Export your existing draft before updating. Close Studio and keep the previous folder as a backup. Extract to the original location to retain the same app path. New draft saves the previous text in the current project’s history, clears suggested edits and instructions, and starts a fresh conversation. Click the local draft name to rename it. A new workspace starts blank. The article actions above the panels become available once AI connects.
+
+## Local projects and sources
+
+Projects lets you rename the initial My project workspace, switch or start a separate project. Each project remembers its current draft, versions, conversations, inserted images, author note and sources. New draft keeps the project and starts a fresh conversation. The selected models and pinned prompts are shared across projects.
+
+Choose Sources → Add source. Paste text, give it a title and optionally add a URL or citation. A URL is a label only. Save source stores the reference locally. Save as source under an AI reply opens the same form.
+
+Check sources and click Done, or use Save and use next. The strip shows the titles selected for the next text operation. Click × to detach. Each selected source is sent in full to the model with that operation, once per requested passage for multi-passage edits. A request may incur charges even if it fails. Image and voice requests do not consume the selection. Starting another draft or switching projects clears it. Responses may contain source material and remain in chat history. Review them before sharing. Neither Markdown nor ZIP export includes the source library.
 
 ## First article
 
@@ -24,7 +32,7 @@ Export your existing draft before updating. Close Studio and keep the previous f
 - In Editor, check the scope beside **Read aloud**. With live AI connected, it reads the selected passages in manuscript order, or the entire draft when nothing is selected. This works in Write mode. **Listen to reply** in Conversation reads the latest reply separately. Long readings send one part at a time to the speech provider. Pause and resume the current part, or choose **Stop** or press Escape. Editing the draft stops playback. A request already sent may still incur charges.
 - With live AI, Dictate and Talk record up to 60 seconds for transcription. Stop submits the recording. Escape discards it while recording. **Send & speak after dictation** sends a Talk transcript to the writing model and reads its response.
 - In **AI settings → Voice models and voice name**, Studio loads the OpenRouter speech and transcription lists separately. Both playback controls use the same MP3 speech model and voice. Choose the speech model first, then its voice. The default is ElevenLabs Flash v2.5 with George. Dictate and Talk default to Whisper Large V3. Save and connect applies the choices. Each operation uses the selected provider through OpenRouter and may incur charges.
-- The trial uses a single local workspace. Imports retain earlier versions, discussions, images and the last 20 checkpoints. The workspace is stored under the Windows application data directory mindprints-studio-trial, separate from production D&C. This version does not sync, publish, or send messages to readers. Text and history are not encrypted by the app. Preserve the same app path when updating and export first.
+- The trial supports local projects in the current Studio profile. Imports retain earlier versions, discussions, images and the last 20 checkpoints. The workspace is stored under the Windows application data directory mindprints-studio-trial, separate from production D&C. This version does not sync, publish, or send messages to readers. Text and history are not encrypted by the app. Preserve the same app path when updating and export first.
 
 ## Development
 
