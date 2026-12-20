@@ -87,7 +87,8 @@ $("help").onclick = () => {
     ["Custom prompts", "With AI connected, choose Diff for wording changes, Conversation for feedback or Images to generate an illustration. Opening Images copies your instruction into an empty image field without running it. Use prompt replaces a separate image instruction. Include latest reply adds the current thread’s latest eligible AI reply while checked. Pinned prompts starts with your current instruction. Give it a name and save to reuse it."],
     ["Review wording", "Select Word, Sentence, Paragraph (one line) or Block (up to a blank line). Click Original or AI to keep that wording. Double-click to choose and advance. Use the arrows to revisit changes. ∅ means no text. Author-first and AI-first set the default for undecided changes. Manual edits retire overlapping suggestions."],
     ["Voice and images", "Read aloud uses the selected passages or whole draft. Listen to reply reads Conversation. Test speakers in AI settings plays a local tone. Stop dictation to transcribe. Escape discards the recording. Images inserts a Markdown reference at the cursor."],
-    ["Keep your work", "Studio autosaves locally. Commit names a version. The history count opens versions and checkpoints. New draft keeps previous text in shared history. Export saves Markdown and ZIP includes inserted images. This workspace has no Drive sync. Connected requests use your OpenRouter credits."]
+    ["Projects and sources", "Projects opens or creates a separate local workspace. New draft starts fresh within this project. In Sources, paste external research and save it, or use Save as source under a reply. Check sources to include the full texts in the next AI text request. The strip shows what will be sent. Click × to detach. Source documents stay outside the manuscript and exports."],
+    ["Keep your work", "Studio autosaves locally. Commit names a version. The history count opens versions and checkpoints. New draft keeps previous text in this project’s history. Export saves Markdown and ZIP includes inserted images. This workspace has no Drive sync. Connected requests use your OpenRouter credits."]
   ]) {
     add(p, "h3", heading);
     add(p, "p", body);
@@ -249,6 +250,7 @@ function titleDraft(name) {
 }
 function invalidateDraft() {
   draftEpoch++;
+  clearAttachments();
   cancelVoice();
   if (job) {
     job.cancelled = true;
@@ -410,7 +412,7 @@ function markReview(follow = false, current) {
   reviewLayer.replaceChildren();
   if (view !== 0 || panels[0].hidden || panels[1].hidden || !edits.length) return;
   const g = current || groups()[pos];
-  if (!g) return;
+  if (!g || edits.every(e => e.choice != null)) return;
   reviewLayer.append(text.slice(0, g.a));
   const mark = add(reviewLayer, "span", text.slice(g.a, g.b));
   reviewLayer.append(text.slice(g.b) + "\u200b");
@@ -505,7 +507,9 @@ function paint(follow = true) {
     add(
       d,
       "small",
-      g.items.every((e) => e.choice !== null)
+      edits.every(e => e.choice != null)
+        ? "Review complete · choices can still be changed"
+        : g.items.every((e) => e.choice !== null)
         ? "Reviewed · choose again to change"
         : "Choose the wording to keep",
     );
@@ -862,7 +866,10 @@ function runPrompt(presetName) {
   const image = active && (presetName
     ? presetsMap().get(presetName)?.[0] === "image"
     : $("destination").value === "image");
-  if (!text.trim() && !image)
+  const usingSources = active && attached.size && (presetName
+    ? ["report", "research"].includes(presetsMap().get(presetName)?.[0])
+    : $("destination").value === "report");
+  if (!text.trim() && !image && !usingSources)
     return tell("Type or import your notes before running a prompt.");
   if (speech) cancelVoice();
   if (active) {
@@ -933,6 +940,7 @@ function log() {
     let d = add(p, "div", "", mine ? "msg mine" : "msg");
     if (!mine) add(d, "strong", by || "PRACTICE REPLY");
     d.append(t);
+    if (!mine) btn(d, "Save as source", () => editSource(null, t), "keepSource");
   }
   p.scrollTop = p.scrollHeight;
 }
@@ -1155,7 +1163,177 @@ let lastPayload = null,
   pending = null,
   checkpoints = [],
   serial = 0;
+// The current project stays at the legacy "draft" key. Inactive projects
+// are written only on switch, in the same transaction as the active record.
+let projectId = "original", projects = [{ id: projectId, name: "My project" }];
+let sources = [], attached = new Set(), switching = false;
+function currentProject() {
+  return projects.find(p => p.id === projectId);
+}
+function refreshProject() {
+  $("projectName").textContent = currentProject().name;
+  $("projects").title = "Local projects · " + currentProject().name;
+  $("sources").textContent = "Sources · " + sources.length;
+  const strip = $("attached");
+  strip.replaceChildren();
+  strip.hidden = !attached.size;
+  if (!strip.hidden) {
+    add(strip, "small", "Next text request");
+    for (const source of sources) if (attached.has(source.id))
+      btn(strip, source.title + " ×", () => {
+        attached.delete(source.id);
+        refreshProject();
+      }).title = "Remove from next request · " + source.title;
+  }
+}
+function clearAttachments() {
+  attached.clear();
+  refreshProject();
+}
+function editSource(source, reply = "") {
+  const p = dialog(source ? "Edit source" : "Add a source");
+  const name = field(p, "Title", "sourceName", source?.title || "");
+  const ref = field(p, "URL or citation (optional)", "sourceRef", source?.ref || "");
+  const body = field(p, "Source text", "sourceBody", source?.body || reply, "area");
+  body.placeholder = "Paste the research here…";
+  const note = add(p, "small", "Saved locally in " + currentProject().name + ". No text is sent when you save.");
+  const row = add(p, "div", "", "row");
+  function save(use) {
+    if (!name.value.trim() || !body.value.trim()) {
+      note.textContent = "Please enter a title and source text.";
+      return;
+    }
+    const record = source || { id: crypto.randomUUID() };
+    Object.assign(record, {title:name.value.trim(), ref:ref.value.trim(), body:body.value});
+    if (!source) sources.push(record);
+    if (use) attached.add(record.id);
+    else attached.delete(record.id);
+    refreshProject();
+    persist();
+    if (use) $("modal").close();
+    else sourceList();
+  }
+  btn(row, "Save source", () => save(false), "primary");
+  btn(row, "Save and use next", () => save(true));
+  btn(row, "Back", sourceList);
+  name.focus();
+}
+function sourceList() {
+  const p = dialog("Sources · " + currentProject().name);
+  add(p, "p", "Sources stay outside the manuscript and exports. Choose which full texts to send with your next AI edit, report or chat. Image requests skip them.");
+  btn(p, "＋ Add source", () => editSource(), "primary");
+  for (const s of sources) {
+    const item = add(p, "div", "", "sourceItem");
+    const label = add(item, "label", "");
+    const box = add(label, "input", "");
+    box.type = "checkbox";
+    box.checked = attached.has(s.id);
+    box.onchange = () => {
+      if (box.checked) attached.add(s.id);
+      else attached.delete(s.id);
+      refreshProject();
+    };
+    label.append(" " + s.title);
+    const details = add(item, "details", "");
+    add(details, "summary", "View · " + s.body.length.toLocaleString() + " characters");
+    if (s.ref) add(details, "p", s.ref);
+    add(details, "pre", s.body);
+    btn(details, "Edit source", () => editSource(s));
+    btn(details, "Remove source", () => {
+      if (!confirm("Remove “" + s.title + "” from this project?")) return;
+      sources = sources.filter(r => r !== s);
+      attached.delete(s.id);
+      refreshProject();
+      persist();
+      sourceList();
+    });
+  }
+  if (sources.length) btn(p, "Done", () => $("modal").close());
+}
+$("sources").onclick = sourceList;
+$("projects").onclick = () => {
+  const p = dialog("Local projects");
+  add(p, "p", "Each project has its own draft, versions, conversations and sources. Projects are stored on this device. Google Drive sync is not connected.");
+  for (const project of projects) {
+    const row = add(p, "div", "", "row projectItem");
+    if (project.id === projectId) {
+      add(row, "strong", project.name + " · current");
+      btn(row, "Rename", () => naming("Rename project", project.name, name => {
+        if (projects.some(other => other !== project && other.name === name))
+          return tell("That project name is already in use.");
+        project.name = name;
+        refreshProject();
+      }));
+    } else btn(row, project.name, () => openProject(project));
+  }
+  btn(p, "＋ New project", () => naming("New local project", "", name =>
+    openProject({id:crypto.randomUUID(), name}, true)), "primary");
+};
+function openProject(project, creating = false) {
+  $("modal").close();
+  if (creating && projects.some(p => p.name === project.name))
+    return tell("That project name is already in use.");
+  if (switching || blocked || !ready || job || recording || speech || playback)
+    return tell("Finish any active request or playback and resolve any save warning before switching projects.");
+  persist();
+  switching = true;
+  document.body.inert = true;
+  function switchWhenSaved() {
+    if (blocked) return finish("Could not switch projects. Check the save warning.");
+    if (busy || pending) return setTimeout(switchWhenSaved, 30);
+    busy = true;
+    const previous = snapshot();
+    let next;
+    try {
+      const tx = db.transaction("workspace", "readwrite", {durability:"strict"});
+      const store = tx.objectStore("workspace");
+      const head = store.get("draft");
+      const incoming = store.get("project-" + project.id);
+      incoming.onsuccess = () => {
+        if (head.result?.revision !== revision || (!creating && !incoming.result)) {
+          tx.abort();
+          return;
+        }
+        next = creating ? {
+          ...previous, text:"", draftName:"Untitled", mode:0, edits:[], pos:0,
+          versions:[], checkpoints:[], threads:[{name:"Notes", draft:"", messages:[]}],
+          current:0, view:0, scroll:0, instruction:"", artPrompt:"", separateArtPrompt:false,
+          destination:"edit", sources:[], config:{assets:{},note:""}, preset:"Studio", shown:"0123"
+        } : incoming.result;
+        next.config = {...config, assets:next.config.assets, note:next.config.note};
+        next.projectId = project.id;
+        next.projects = creating ? [...projects, project] : projects;
+        next.theme = previous.theme;
+        store.put(previous, "project-" + projectId);
+        store.delete("project-" + project.id);
+        store.put({payload:JSON.stringify(next), revision:revision+1}, "draft");
+      };
+      tx.onabort = () => finish("Project switch failed. Your current project is still open. Check for another Studio window.");
+      tx.oncomplete = () => {
+        revision++;
+        invalidateDraft();
+        stack = [];
+        max = -1;
+        ed.setSelectionRange(0,0);
+        loadWorkspace(next);
+        rebuild(next.activePrompt);
+        lastPayload = JSON.stringify(snapshot());
+        finish("Opened " + project.name);
+      };
+    } catch { finish("Unable to open the project. Local storage is unavailable."); }
+  }
+  function finish(message) {
+    busy = false;
+    switching = false;
+    document.body.inert = false;
+    tell(message);
+  }
+  switchWhenSaved();
+}
+refreshProject();
+
 function indicator(message, error = false) {
+  $("state").classList.toggle("warning", error);
   $("state").textContent = message;
   $("state").style.color = error ? "#ffcd85" : "#b0e8d8";
 }
@@ -1164,6 +1342,7 @@ function snapshot() {
   return {
     text,
     draftName,
+    projectId, projects, sources,
     mode,
     edits,
     pos,
@@ -1188,7 +1367,7 @@ function snapshot() {
   };
 }
 function persist() {
-  if (!ready || blocked) return;
+  if (!ready || blocked || switching) return;
   const next = JSON.stringify(snapshot());
   if (next === lastPayload) return;
   pending = lastPayload = next;
@@ -1241,7 +1420,7 @@ function flush() {
   }
 }
 window.addEventListener("beforeunload", (e) => {
-  if (ready && (pending || busy || blocked)) {
+  if (ready && (pending || busy || switching || blocked)) {
     e.preventDefault();
     e.returnValue = true;
   }
@@ -1332,7 +1511,7 @@ $("hist").onclick = () => {
     let req = db.transaction("workspace").objectStore("workspace").getAll();
     req.onsuccess = () => {
       for (const r of req.result)
-        if (r.conflict)
+        if (r.conflict && (JSON.parse(r.payload).projectId || "original") === projectId)
           entry({
             name: "Conflicting draft",
             text: JSON.parse(r.payload).text,
@@ -1427,6 +1606,55 @@ $("import").onclick = () => {
     "primary",
   );
 };
+function loadWorkspace(s) {
+  projectId = s.projectId || "original";
+  projects = s.projects || [{id:projectId, name:"My project"}];
+  sources = s.sources || [];
+  clearAttachments();
+  ({
+    text,
+    mode,
+    edits,
+    pos,
+    versions,
+    checkpoints,
+    threads,
+    preset,
+    shown,
+    dims,
+    view,
+  } = s);
+  current = s.current;
+  titleDraft(
+    s.draftName ||
+      (s.text === sampleText
+        ? "Bookshop · example"
+        : "Recovered draft"),
+  );
+  if (!text) {
+    edits = [];
+    pos = 0;
+    mode = 0;
+  }
+
+  if (s.config) Object.assign(config, s.config);
+  else threads.forEach((t) => (t.demo = true));
+  $("ask").value = threads[current].draft;
+  if (s.activePrompt === "Sample edits") s.activePrompt = "Polish";
+  if (Object.hasOwn(rules, s.activePrompt))
+    selectPrompt(s.activePrompt);
+  $("instruction").value = s.instruction;
+  $("level").selectedIndex = s.level;
+  $("destination").value = ["report", "image"].includes(s.destination) ? s.destination : "edit";
+  $("artPrompt").value = s.artPrompt || "";
+  separateArtPrompt = Boolean(s.separateArtPrompt);
+  toolbar(s.format);
+  document.body.classList.toggle("night", s.theme);
+  switchThread(current);
+  layout();
+  tab(view, false);
+  ed.scrollTop = s.scroll;
+}
 function boot() {
   document.body.inert = true;
   function fail() {
@@ -1448,49 +1676,7 @@ function boot() {
           if (r.result) {
             revision = r.result.revision;
             let s = JSON.parse(r.result.payload);
-            ({
-              text,
-              mode,
-              edits,
-              pos,
-              versions,
-              checkpoints,
-              threads,
-              preset,
-              shown,
-              dims,
-              view,
-            } = s);
-            current = s.current;
-            titleDraft(
-              s.draftName ||
-                (s.text === sampleText
-                  ? "Bookshop · example"
-                  : "Recovered draft"),
-            );
-            if (!text) {
-              edits = [];
-              pos = 0;
-              mode = 0;
-            }
-
-            if (s.config) Object.assign(config, s.config);
-            else threads.forEach((t) => (t.demo = true));
-            $("ask").value = threads[current].draft;
-            if (s.activePrompt === "Sample edits") s.activePrompt = "Polish";
-            if (Object.hasOwn(rules, s.activePrompt))
-              selectPrompt(s.activePrompt);
-            $("instruction").value = s.instruction;
-            $("level").selectedIndex = s.level;
-            $("destination").value = ["report", "image"].includes(s.destination) ? s.destination : "edit";
-            $("artPrompt").value = s.artPrompt || "";
-            separateArtPrompt = Boolean(s.separateArtPrompt);
-            toolbar(s.format);
-            document.body.classList.toggle("night", s.theme);
-            switchThread(current);
-            layout();
-            tab(view, false);
-            ed.scrollTop = s.scroll;
+            loadWorkspace(s);
           }
           document.body.inert = false;
           ready = true;
@@ -1550,7 +1736,7 @@ if (window.studioDev) {
     clearTimeout(retry);
     if (blocked) return;
     if (
-      !ready || busy || pending || job || recording || speech || playback ||
+      !ready || switching || busy || pending || job || recording || speech || playback ||
       reader?.speaking || drag !== null || $("modal").open ||
       Date.now() - lastInput < 800
     ) {
