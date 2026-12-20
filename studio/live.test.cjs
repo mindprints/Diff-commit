@@ -394,6 +394,97 @@ test("article workflow with simulated provider boundary", async (t) => {
     await p.click("#closeDlg");
     await p.selectOption("#destination","edit");
   });
+  await t.test("Saving does not move controls and a finished review stays clear", async () => {
+    const positions = await p.evaluate(() => {
+      const row = () => [...document.querySelectorAll("header button")].map(b => {
+        const {x,y} = b.getBoundingClientRect();
+        return [x,y];
+      });
+      indicator("Saving…");
+      const during = row();
+      indicator("Saved locally");
+      return [during,row()];
+    });
+    assert.deepEqual(...positions);
+    await p.getByRole("button",{name:"Edit",exact:true}).click();
+    await p.fill("#ed","An article.");
+    await p.evaluate(()=>propose([{start:0,v:["An","The"],choice:null}],"Test"));
+    await p.locator(".alt").dblclick();
+    assert.equal(await p.locator("#reviewLayer span").count(),0);
+    for(const name of ["Write","Edit"]) await p.getByRole("button",{name,exact:true}).click();
+    assert.equal(await p.locator("#reviewLayer span").count(),0);
+    await p.click("#undo");
+    assert.equal(await p.textContent("#reviewLayer span"),"An");
+    await p.click("#allOld");
+    assert.equal(await p.locator("#reviewLayer span").count(),0);
+  });
+  const button = name => p.getByRole("button",{name,exact:true});
+  const waitSave = () => p.locator("#state").filter({hasText:"Saved locally"}).waitFor();
+  await t.test("Pasted research is private until selected and goes only with the next text request", async () => {
+    const send = async () => {
+      await p.evaluate(()=>replies.push({text:"Source reviewed."}));
+      await p.click("#run");
+      await p.locator("#cancelAI").waitFor({state:"hidden"});
+      return p.evaluate(()=>calls.at(-1).messages.at(-1).content);
+    };
+    await p.click("#sources");
+    await button("＋ Add source").click();
+    await p.fill("#sourceName","Station history");
+    await p.fill("#sourceRef","Town archive");
+    await p.fill("#sourceBody","The footbridge closed in 1927.");
+    await button("Save source").click();
+    await button("Done").click();
+    await p.selectOption("#destination","report");
+    await p.fill("#instruction","Check this.");
+    assert.doesNotMatch(await send(), /footbridge/);
+    await p.click("#sources");
+    await p.getByLabel("Station history").check();
+    await button("Done").click();
+    assert.match(await p.textContent("#attached"),/Station history/);
+    assert.match(await send(), /Town archive.*footbridge/);
+    assert.ok(await p.isHidden("#attached"));
+    assert.doesNotMatch(await send(), /footbridge/);
+    assert.equal(await p.inputValue("#ed"), "An article.");
+    const download = p.waitForEvent("download");
+    await p.click("#bundle");
+    const zip = await require("jszip").loadAsync(fs.readFileSync(await (await download).path()));
+    assert.equal(await zip.file("content.md").async("string"),"An article.");
+    await p.locator(".keepSource").last().click();
+    assert.equal(await p.inputValue("#sourceBody"),"Source reviewed.");
+    await p.click("#closeDlg");
+  });
+  await t.test("Project round trip keeps manuscripts, threads and sources separate across reloads",async()=>{
+    await p.click("#projects");
+    await button("Rename").click();
+    await p.fill("form input","Railway");
+    await p.click("form button");
+    await p.click("#projects");
+    await button("＋ New project").click();
+    await p.fill("form input","Science");
+    await p.click("form button");
+    await p.locator("#projectName").filter({hasText:"Science"}).waitFor();
+    assert.equal(await p.inputValue("#ed"),"");
+    assert.equal(await p.textContent("#sources"),"Sources · 0");
+    assert.equal(await p.textContent("#log"),"");
+    assert.equal(await p.textContent("#hist"),"↶ 0");
+    await p.fill("#ed","Science notes");
+    await waitSave();
+    await p.reload();
+    await waitSave();
+    await p.click("#projects");
+    await button("Railway").click();
+    await p.locator("#projectName").filter({hasText:"Railway"}).waitFor();
+    assert.equal(await p.inputValue("#ed"),"An article.");
+    assert.match(await p.textContent("#log"),/Source reviewed/);
+    assert.equal(await p.textContent("#sources"),"Sources · 1");
+    await p.click("#sources");
+    assert.ok(!await p.getByLabel("Station history").isChecked());
+    await button("Done").click();
+    await p.click("#projects");
+    await button("Science").click();
+    await p.locator("#projectName").filter({hasText:"Science"}).waitFor();
+    assert.equal(await p.inputValue("#ed"),"Science notes");
+  });
   await t.test("retired speech default migrates and voice choices follow the model", async () => {
     await p.evaluate(() => {
       config.tts = "openai/gpt-4o-mini-tts-2025-12-15";
