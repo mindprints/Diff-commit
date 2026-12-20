@@ -1,5 +1,12 @@
 # Studio changelog
 
+## Projects, sources and review · 20 December 2026
+
+- Existing work opens in My project. Rename it or create and switch between local projects. Each keeps a working draft, history, conversations, sources and inserted images. New draft stays in the same project. Google Drive sync is still pending.
+- Sources accepts pasted text with a title and optional citation, or a conversation reply. Check sources for the next text operation only. No sources are attached by default. The project source list is excluded from publication exports.
+- The save status occupies a fixed width. Finishing all review decisions clears the gold highlight, including after layout switches. Undo and revisiting decisions remain available.
+- Tested with simulated model responses and a sample upgrade from the previous workspace format.
+
 ## Image prompts and playback · 19 December 2026
 
 - Choose Images in Prompt and run an instruction once to open the result in Images. Pinned prompts can retain that destination. Image requests use the selection or the whole draft when nothing is selected.
