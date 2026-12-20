@@ -12,6 +12,8 @@ Add Read aloud to Editor, visible in Write mode. Keep Conversation playback sepa
 
 ## 2. Keep and reuse research
 
+20 December 2026 · Local projects, pasted sources, Save as source on replies and optional full-source attachments are implemented. The following refinements remain proposals.
+
 Start with one existing long reply. Preserve the report and citations in place. Allow the author to choose Keep as research and give it a title. Show a short expandable summary in the thread with a way to reopen the full original.
 
 - Give drafts stable IDs before associating reports with them. A rename must preserve references and two drafts with the same title must remain separate. Existing conversations need a manual way to associate earlier reports.
