@@ -761,6 +761,21 @@
     .choice [data-empty] { text-decoration:none; font-style:italic }
     #body h3 { margin:14px 0 3px }
     #body h3 + p { margin:0 }
+    #state { width: 13ch; flex: 0 0 13ch; text-align:center; white-space:nowrap; }
+    #state.warning { width:auto; flex-basis:auto; white-space:normal; }
+    #projectName,#draftTitle,#attached button { display:inline-block; max-width:15vw; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; vertical-align:middle }
+    #attached { background:#e4ecff; padding:4px 12px; max-height:84px; overflow:auto }
+    .night #attached { background:#172a46 }
+    .projectItem,.sourceItem { border-top:1px solid #8997aa55; margin:9px 0; padding:9px 0; overflow-wrap:anywhere }
+    .projectItem button { max-width:100%; overflow-wrap:anywhere; white-space:normal }
+    .sourceItem label { font-size:16px; font-weight:600; cursor:pointer }
+    .sourceItem pre { max-height:32vh; overflow:auto }
+    #sourceBody { height: min(32vh,300px) }
+    .msg .keepSource { display:block; font-size:12px; margin-top:7px }
+    @media (max-width:1100px) {
+      #projectName, #draftTitle { max-width:10vw }
+      #articleBar { gap:4px }
+    }
   </style>
   <header>
     <strong>Studio <i>0.2.1</i></strong
@@ -779,13 +794,15 @@
     ><button id="help">Help</button>
   </header>
   <div id="articleBar" class="row">
+    <button id="projects">Projects ▾ <strong id="projectName"></strong></button>
+    <button id="sources" title="Save research and select context for the next text request">Sources</button>
     <button id="newDraft" class="primary">＋ New draft</button>
-    <small>Local draft</small
-    ><button id="draftTitle" title="Rename draft"></button>
+    <button id="draftTitle" title="Rename draft"></button>
     <span class="space"></span>
     <small id="liveHint">Connect AI to enable</small>
     <div id="starter"></div>
   </div>
+  <div id="attached" class="row" hidden></div>
   <main id="workspace">
     <div class="col" id="left">
       <section id="editor">
