@@ -14,6 +14,14 @@ Choose Sources → Add source. Paste text, give it a title and optionally add a 
 
 Check sources and click Done, or use Save and use next. The strip shows the titles selected for the next text operation. Click × to detach. Each selected source is sent in full to the model with that operation, once per requested passage for multi-passage edits. A request may incur charges even if it fails. Image and voice requests do not consume the selection. Starting another draft or switching projects clears it. Responses may contain source material and remain in chat history. Review them before sharing. Neither Markdown nor ZIP export includes the source library.
 
+## Linking words and phrases
+
+Select one continuous phrase and use Ctrl+K or Link on the Markdown toolbar. Paste an HTTP or HTTPS address or choose a saved source whose citation is a plain web address. Click within the phrase and press Ctrl+K to edit or remove the link.
+
+Editor displays a compact Markdown reference such as `[Norbert Wiener][s1]`. Preview shows the clickable name and Read aloud speaks the name. Destinations stay in the local project. Export or ZIP includes the referenced addresses as definitions at the end of the Markdown file. Use Export to transfer working links outside Studio. Copying the Editor text alone omits those definitions. Linked addresses are part of the publication, while saved research text stays separate.
+
+Restart Studio Dev after pulling this change so Electron can open web links in the default browser.
+
 ## Reviewing your own writing
 
 Open Diff. If a proposal is open, select My edits to leave those decisions intact. Set baseline takes a local working snapshot, replacing any previous working snapshot. Type in Editor and see deletions in red and additions in green. Switch off Live to see the earlier wording alone. Step through project versions or choose one by name. This never restores an older draft or sends a request.
