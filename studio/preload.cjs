@@ -9,5 +9,6 @@ if (process.argv.includes("--studio-live-reload")) {
 }
 contextBridge.exposeInMainWorld("studioAI", {
   call: (op, data) => ipcRenderer.invoke("studio:request", op, data),
+  openLink: url => ipcRenderer.invoke("studio:open-link", url),
   cancel: () => ipcRenderer.send("studio:cancel"),
 });
