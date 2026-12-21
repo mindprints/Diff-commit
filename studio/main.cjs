@@ -60,6 +60,13 @@ else {
     const trusted = (e) =>
       e.sender === win.webContents &&
       e.senderFrame === win.webContents.mainFrame;
+    ipcMain.handle("studio:open-link", async (event, address) => {
+      if (!trusted(event) || typeof address !== "string") throw Error("Invalid link request");
+      const url = new URL(address);
+      if (!["https:", "http:"].includes(url.protocol) || url.username || url.password)
+        throw Error("Web links only");
+      await require("electron").shell.openExternal(url.href);
+    });
     ipcMain.handle("studio:request", (e, op, data) => {
       if (!trusted(e)) throw Error("Invalid window");
       return router.call(op, data);
