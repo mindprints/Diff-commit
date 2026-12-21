@@ -180,6 +180,17 @@ function voiceSettings(p) {
 }
 function settings() {
   const p = dialog("AI settings");
+  const review = add(p, "label", "Default for future reviews", "field");
+  const selector = add(review, "select", "");
+  selector.id = "mode";
+  selector.add(new Option("Author-first", "0"));
+  selector.add(new Option("AI-first", "1"));
+  selector.value = config.aiFirst ? "1" : "0";
+  selector.onchange = () => {
+    config.aiFirst = selector.value === "1";
+    persist();
+  };
+  add(p, "small", "Saved immediately. AI-first puts new suggestions in the draft automatically. Current decisions stay unchanged.");
   add(
     p,
     "p",
@@ -469,13 +480,10 @@ function propose(matches, reason) {
   checkpoint(reason);
   remember();
   edits = matches;
-  mode = 0;
-  pos = 0;
-  reveal(1);
-  tab(0);
+  startReview();
   persist();
   tell(
-    "Original retained · review the proposal in Diff. All AI applies all proposed changes.",
+    mode ? "AI wording in draft · choose All original to return to your text." : "Original retained · review the proposal in Diff. All AI applies all proposed changes.",
   );
 }
 async function requestWork(kind, q, read = false, web = false) {
