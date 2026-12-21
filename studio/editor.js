@@ -83,6 +83,7 @@ $("help").onclick = () => {
   for (const [heading, body] of [
     ["Choose a workspace", "Write shows the Editor. Edit adds Review and Prompt. Research pairs Editor with Conversation. Proofread opens Editor beside the rendered Markdown Preview. Studio shows all four panels. Drag dividers to resize and use the footer to restore hidden panels."],
     ["Write and select", "Use the triangle beside Editor to show or hide Markdown tools. Select text, then Ctrl-drag to add another passage. No selection means the whole draft. Blue marks your selections. Gold marks the current review item and does not change your prompt scope."],
+    ["Links", "Select one word or phrase and press Ctrl+K or use Link in the Markdown toolbar. Paste a web address or choose a source with a URL. Click inside a linked phrase and press Ctrl+K to edit or remove it. Preview opens the address in your browser. Export and ZIP add Markdown reference definitions."],
     ["Run a prompt", "Choose a standard prompt with the arrow, then click its name to run. The three shortcuts above the panels run immediately. Expand notes and Check claims send reports to Conversation. Skeleton draft offers an outline in Diff. Check claims can use paid web search. Verify the sources."],
     ["Custom prompts", "With AI connected, choose Diff for wording changes, Conversation for feedback or Images to generate an illustration. Opening Images copies your instruction into an empty image field without running it. Use prompt replaces a separate image instruction. Include latest reply adds the current thread’s latest eligible AI reply while checked. Pinned prompts starts with your current instruction. Give it a name and save to reuse it."],
     ["Track your edits", "In Diff, Set baseline copies the current draft for comparison without a commit. Live updates as you type. Turn it off to read the earlier text alone. Step through named versions with the arrows or select a version by name. These controls never restore the earlier text. Commit saves what is in Editor as the next baseline. With AI suggestions open, switch to My edits to compare without losing them."],
@@ -555,6 +556,8 @@ function showComparison(follow, immediate) {
       if (part.added || part.removed) {
         const node = add(fragment, part.added ? "ins" : "del", part.value);
         node.title = part.added ? "Added in Editor" : "Removed from the earlier version";
+        const id = part.value.trim().toLowerCase();
+        if (/^s\d+$/.test(id) && links[id]) node.title += " · " + links[id];
         const gap = Math.abs(ed.selectionEnd - offset);
         if (gap < distance) { nearest = node; distance = gap; }
         if (!inChange) changes++;
@@ -816,7 +819,7 @@ function preview() {
         italic = false;
       for (let m of line
         .slice(mark.length)
-        .matchAll(/\*\*|\*|[\p{L}\p{M}\p{N}’'-]+|./gu)) {
+        .matchAll(/(?<!!)\[([^\[\]\n]+)\](?:\[([sS]\d+)\]|\((https?:\/\/(?:[^()\s]|\([^()\s]*\))+)\))|\*\*|\*|[\p{L}\p{M}\p{N}’'-]+|./gu)) {
         if (m[0] === "**") {
           strong = !strong;
           continue;
@@ -825,11 +828,24 @@ function preview() {
           italic = !italic;
           continue;
         }
-        let start = offset + mark.length + m.index,
-          w = add(el, "span", m[0]);
+        const start = offset + mark.length + m.index;
+        const dest = m[1] && webAddress(m[3] || links[m[2]?.toLowerCase()] || "");
+        const w = add(el, dest ? "a" : "span", dest ? m[1] : m[0]);
+        if (dest) {
+          w.href = dest;
+          w.title = dest;
+          w.rel = "noopener noreferrer";
+          w.target = "_blank";
+          w.onclick = async event => {
+            if (!bridge) return;
+            event.preventDefault();
+            try { await bridge.openLink(dest); }
+            catch { tell("Unable to open the link. Restart Studio Dev and check the address."); }
+          };
+        }
         if (strong) w.style.fontWeight = "bold";
         if (italic) w.style.fontStyle = "italic";
-        w.ondblclick = () => {
+        if (!dest) w.ondblclick = () => {
           getSelection().removeAllRanges();
           locate(start, start + m[0].length);
         };
@@ -909,6 +925,118 @@ for (let t of ["H1", "H2", "H3", "H4", "H5", "B", "I", "• List", "❝ Quote"])
     ed.focus();
     ed.oninput();
   });
+// IDs are append-only within a project. Earlier versions and undo frames can
+// therefore keep their original destinations even after a link is edited.
+let links = {};
+function webAddress(value) {
+  const clean = value.trim();
+  if (!/^https?:\/\//i.test(clean) || /[\s<>\\]/.test(clean)) return "";
+  try {
+    const url = new URL(clean);
+    return url.username || url.password ? "" : url.href;
+  } catch { return ""; }
+}
+function linkTokens(value) {
+  return [...value.matchAll(/(?<!!)\[([^\[\]\n]+)\]\[([sS]\d+)\]/g)];
+}
+function linkId(url, manuscript) {
+  for (const [id, existing] of Object.entries(links))
+    if (existing === url) return id;
+  let n = 1;
+  while (links["s"+n] || manuscript.toLowerCase().includes("[s"+n+"]")) n++;
+  links["s"+n] = url;
+  return "s"+n;
+}
+function markdownForExport() {
+  const used = new Set(linkTokens(text).map(m => m[2].toLowerCase()));
+  const definitions = [...used].filter(id => links[id])
+    .map(id => "[" + id + "]: <" + links[id] + ">");
+  return definitions.length ? text + "\n\n" + definitions.join("\n") + "\n" : text;
+}
+function importLinks(markdown) {
+  const trailer = markdown.match(/\n\n((?:\[s\d+\]: <https?:\/\/[^\s<>]+>\n?)+)$/i);
+  if (!trailer) return markdown;
+  const body = markdown.slice(0, trailer.index);
+  const defs = new Map();
+  for (const m of trailer[1].matchAll(/\[(s\d+)\]: <([^>]+)>/gi)) {
+    const url = webAddress(m[2]);
+    if (!url || defs.has(m[1].toLowerCase())) return markdown;
+    defs.set(m[1].toLowerCase(), url);
+  }
+  const tokens = linkTokens(body);
+  if ([...defs.keys()].some(id => !tokens.some(m => m[2].toLowerCase() === id))) return markdown;
+  let result = body;
+  for (const m of tokens.reverse()) {
+    const id = m[2].toLowerCase(), url = defs.get(id);
+    if (!url) continue;
+    if (!links[id]) links[id] = url;
+    const dest = links[id] === url ? id : linkId(url, body);
+    result = result.slice(0,m.index) + "[" + m[1] + "][" + dest + "]" + result.slice(m.index+m[0].length);
+  }
+  return result;
+}
+function linkDialog() {
+  if (ranges().length > 1 || extras.length)
+    return tell("Select one continuous phrase to link. Your other selections are unchanged.");
+  const original = text;
+  let a = ed.selectionStart, b = ed.selectionEnd;
+  const tokens = [...text.matchAll(/(?<!!)\[([^\[\]\n]+)\](?:\[([sS]\d+)\]|\((https?:\/\/(?:[^()\s]|\([^()\s]*\))+)\))/gi)];
+  const existing = tokens.find(m => a >= m.index && b <= m.index+m[0].length);
+  if (existing) {
+    a = existing.index;
+    b = a + existing[0].length;
+  } else {
+    while (a < b && /\s/.test(text[a])) a++;
+    while (b > a && /\s/.test(text[b-1])) b--;
+    if (tokens.some(m => a < m.index+m[0].length && b > m.index) ||
+        /[\[\]\n]/.test(text.slice(a,b)) || text[a-1] === "!")
+      return tell("Choose a single phrase without brackets or line breaks.");
+  }
+  const p = dialog(existing ? "Edit link" : "Add link");
+  const label = field(p, "Clickable text", "linkLabel", existing?.[1] ?? text.slice(a,b));
+  const address = field(p, "Web address", "linkUrl", existing ? existing[3] || links[existing[2]?.toLowerCase()] || "" : "");
+  address.placeholder = "https://…";
+  const choices = sources.filter(item => webAddress(item.ref));
+  if (choices.length) {
+    const select = add(add(p,"label","Link to source","field"),"select","");
+    select.id = "linkSource";
+    select.add(new Option("Choose a saved source…",""));
+    for (const item of choices) select.add(new Option(item.title, webAddress(item.ref)));
+    select.onchange = () => { if (select.value) address.value = select.value; };
+    address.oninput = () => select.value = "";
+  }
+  const error = add(p,"p","");
+  error.setAttribute("role","alert");
+  const actions = add(p,"div","","row");
+  function apply(remove) {
+    if (text !== original) return error.textContent = "The draft changed. Close this window and select the phrase again.";
+    const phrase = label.value.trim(), url = webAddress(address.value);
+    if (!phrase || /[\[\]]/.test(phrase)) return error.textContent = "Enter a word or phrase without brackets.";
+    if (!remove && !url) return error.textContent = "Enter a complete HTTP or HTTPS address.";
+    const next = remove ? phrase : "["+phrase+"]["+linkId(url,text)+"]";
+    $("modal").close();
+    ed.setRangeText(next,a,b,"end");
+    ed.focus();
+    ed.oninput();
+    persist();
+  }
+  btn(actions,existing ? "Save link" : "Insert link",()=>apply(false),"primary");
+  if (existing) btn(actions,"Remove link",()=>apply(true));
+  for (const input of [label,address]) input.onkeydown = e => {
+    if (e.key === "Enter") { e.preventDefault(); apply(false); }
+  };
+  (label.value ? address : label).select();
+}
+const linkButton = btn($("bar"), "↗ Link", linkDialog);
+linkButton.id = "addLink";
+linkButton.setAttribute("aria-label","Add or edit link");
+ed.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    linkDialog();
+  }
+});
+
 function loadExample() {
   if (text || versions.length) return;
   text = sampleText;
@@ -1273,7 +1401,7 @@ for (const [id, hint] of Object.entries({
 })) if ($(id)) $(id).title = hint;
 for (const b of [...$("presets").children, ...$("tabs").children, ...$("bar").children])
   b.title = ({
-    Write:"Editor only", Edit:"Editor, Review and Prompt", Studio:"All four panels",
+    "↗ Link":"Add or edit a link (Ctrl+K)", Write:"Editor only", Edit:"Editor, Review and Prompt", Studio:"All four panels",
     Research:"Editor and Conversation", Proofread:"Open Editor beside the rendered Preview",
     Diff:"Compare with an earlier version or review AI suggestions", Preview:"Render Markdown without changing your layout",
     Images:"Generate and insert illustrations", B:"Bold", I:"Italic", "• List":"Bulleted list", "❝ Quote":"Block quote"
@@ -1425,7 +1553,7 @@ function openProject(project, creating = false) {
           ...previous, baseline:null, comparisonIndex:-1, reviewOwn:false, text:"", draftName:"Untitled", mode:0, edits:[], pos:0,
           versions:[], checkpoints:[], threads:[{name:"Notes", draft:"", messages:[]}],
           current:0, view:0, scroll:0, instruction:"", artPrompt:"", separateArtPrompt:false,
-          destination:"edit", sources:[], config:{assets:{},note:""}, preset:"Studio", shown:"0123"
+          destination:"edit", sources:[], links:{}, config:{assets:{},note:""}, preset:"Studio", shown:"0123"
         } : incoming.result;
         next.config = {...config, assets:next.config.assets, note:next.config.note};
         next.projectId = project.id;
@@ -1469,7 +1597,7 @@ function snapshot() {
   return {
     text,
     draftName,
-    projectId, projects, sources,
+    projectId, projects, sources, links,
     baseline, comparisonIndex, liveComparison, reviewOwn,
     mode,
     edits,
@@ -1659,7 +1787,7 @@ function download(name, content) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
-$("export").onclick = () => download("Studio-draft.md", text);
+$("export").onclick = () => download("Studio-draft.md", markdownForExport());
 $("theme").onclick = () => {
   document.body.classList.toggle("night");
   persist();
@@ -1691,7 +1819,7 @@ $("import").onclick = () => {
         stamp = serial;
       try {
         if (!draft) throw Error("Choose a manuscript first.");
-        const body = (await draft.text()).replace(/\r\n?/g, "\n"),
+        const rawBody = (await draft.text()).replace(/\r\n?/g, "\n"),
           entries = source ? JSON.parse(await source.text()) : [];
         if (
           !Array.isArray(entries) ||
@@ -1699,6 +1827,7 @@ $("import").onclick = () => {
         )
           throw Error("Invalid D&C history. Draft unchanged.");
         if (stamp !== serial || !$("modal").open || !p.contains(doc)) return;
+        const body = importLinks(rawBody);
         archiveWorkingDraft();
         invalidateDraft();
         titleDraft(
@@ -1741,6 +1870,7 @@ $("import").onclick = () => {
 function loadWorkspace(s) {
   projectId = s.projectId || "original";
   projects = s.projects || [{id:projectId, name:"My project"}];
+  links = s.links || {};
   sources = s.sources || [];
   clearAttachments();
   ({
