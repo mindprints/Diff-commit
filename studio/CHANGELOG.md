@@ -1,5 +1,12 @@
 # Studio changelog
 
+## Live comparison · 21 December 2026
+
+- Diff compares the working text with a named version or a replaceable working snapshot. Use Set baseline, the version picker and the older and newer arrows without leaving Review. Live can be paused to read the earlier copy.
+- Commit starts the next comparison from the saved text. Switching between My edits and AI suggestions preserves pending decisions.
+- Both alternatives remain legible. In draft marks the current wording. Only removed text in a historical comparison is struck through.
+- The Author-first and AI-first preference moved to AI settings and applies to future reviews.
+
 ## Projects, sources and review · 20 December 2026
 
 - Existing work opens in My project. Rename it or create and switch between local projects. Each keeps a working draft, history, conversations, sources and inserted images. New draft stays in the same project. Google Drive sync is still pending.
