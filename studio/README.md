@@ -14,6 +14,14 @@ Choose Sources → Add source. Paste text, give it a title and optionally add a 
 
 Check sources and click Done, or use Save and use next. The strip shows the titles selected for the next text operation. Click × to detach. Each selected source is sent in full to the model with that operation, once per requested passage for multi-passage edits. A request may incur charges even if it fails. Image and voice requests do not consume the selection. Starting another draft or switching projects clears it. Responses may contain source material and remain in chat history. Review them before sharing. Neither Markdown nor ZIP export includes the source library.
 
+## Reviewing your own writing
+
+Open Diff. If a proposal is open, select My edits to leave those decisions intact. Set baseline takes a local working snapshot, replacing any previous working snapshot. Type in Editor and see deletions in red and additions in green. Switch off Live to see the earlier wording alone. Step through project versions or choose one by name. This never restores an older draft or sends a request.
+
+Commit saves the text currently in Editor, ends the current suggestion review and starts comparison from that named version. Only a named commit stays in version history when you replace the working snapshot. Checkpoints and restore remain available under the history count. If a comparison exceeds the live processing limit, Studio displays the earlier version with a notice.
+
+AI settings controls how future reviews start. Author-first retains your text until you make a choice. AI-first immediately puts the proposed wording into Editor when a proposal arrives. The checkmark indicates the current wording.
+
 ## First article
 
 1. Save your notes in D&C as a historical version first. In Studio use Import to read a copy of the project's content.md or a .txt file. Its .diff-commit/commits.json is optional. Verify the last few lines. Name a version “Original notes” with Commit. You can also paste notes directly.
@@ -21,7 +29,7 @@ Check sources and click Done, or use Save and use next. The strip shows the titl
 3. Put audience, tone and constraints in Author note. For example, “For non-specialists. Preserve dry humour. Flag gaps rather than inventing facts.” Notes are sent to the model but excluded from Markdown exports.
 4. Clear selection for the whole manuscript, or select passages with Ctrl-drag. Expand notes generates a planning memo. Check claims requests web search, asks for conflicting statements and returns a report. Both appear in Conversation. Verify citations yourself. A model may skip search, return incomplete results or give an incorrect source. Results without provider citations are explicitly labelled.
 5. Discuss the report in the lower right. Ask for a synthesis if useful. Include latest reply passes one specific reply as extra context on the next prompt while checked. Skeleton draft offers a single whole-draft alternative for the current scope. Review it before clicking All AI. Commit a new version if you want to keep it. The history count opens named versions and checkpoints.
-6. Use the dropdown for common tasks and the lower-left box for custom edits. Custom edits request a replacement for each selected passage separately. This can cause several billable calls. Results begin in Author-first mode. Changing text while requests are in progress can invalidate the result. Use Cancel request to abandon a request. Cancellation cannot guarantee a refund.
+6. Use the dropdown for common tasks and the lower-left box for custom edits. Custom edits request a replacement for each selected passage separately. This can cause several billable calls. Reviews default to Author-first. Changing text while requests are in progress can invalidate the result. Use Cancel request to abandon a request. Cancellation cannot guarantee a refund.
 7. Export downloads the working Markdown. ZIP includes images inserted through Studio. Do this regularly. Local autosave is not a cloud backup.
 
 ## Boundaries
