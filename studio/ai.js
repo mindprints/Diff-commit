@@ -570,7 +570,7 @@ async function requestWork(kind, q, read = false, web = false) {
           ? " Give editorial advice separately from the manuscript."
           : image
             ? " Produce an illustration."
-            : " Return only the replacement Markdown. No explanations, code fences or preamble. Preserve the outer whitespace.");
+            : " Return only the replacement Markdown. No explanations, code fences or preamble. Preserve the outer whitespace. Preserve Markdown reference links, including their exact identifiers, in order. Never invent or change a link destination.");
       const body = {
         model: image ? config.image : model,
         messages: [
@@ -644,6 +644,9 @@ async function requestWork(kind, q, read = false, web = false) {
         .replace(/^\s*```(?:markdown|md)?\n([\s\S]*?)\n```\s*$/i, "$1")
         .replace(/\r\n/g, "\n");
       if (!result.trim()) throw Error("Empty proposal.");
+      const ids = value => linkTokens(value).map(m => m[2]).join(",");
+      if (ids(source) !== ids(result))
+        throw Error("The proposal changed a link reference. No edits applied. Try selecting just the wording.");
       const start = parts[idx][0];
       if (kind === "draft" && source !== result)
         matches.push({ start, v: [source, result], choice: null });
@@ -698,7 +701,7 @@ function readData(blob) {
 }
 async function archive() {
   let zip = new JSZip();
-  zip.file("content.md", text);
+  zip.file("content.md", markdownForExport());
   for (const [path, data] of Object.entries(config.assets))
     if (text.includes("(" + path + ")"))
       zip.file(path, data.split(",")[1], { base64: true });
