@@ -85,7 +85,8 @@ $("help").onclick = () => {
     ["Write and select", "Use the triangle beside Editor to show or hide Markdown tools. Select text, then Ctrl-drag to add another passage. No selection means the whole draft. Blue marks your selections. Gold marks the current review item and does not change your prompt scope."],
     ["Run a prompt", "Choose a standard prompt with the arrow, then click its name to run. The three shortcuts above the panels run immediately. Expand notes and Check claims send reports to Conversation. Skeleton draft offers an outline in Diff. Check claims can use paid web search. Verify the sources."],
     ["Custom prompts", "With AI connected, choose Diff for wording changes, Conversation for feedback or Images to generate an illustration. Opening Images copies your instruction into an empty image field without running it. Use prompt replaces a separate image instruction. Include latest reply adds the current thread’s latest eligible AI reply while checked. Pinned prompts starts with your current instruction. Give it a name and save to reuse it."],
-    ["Review wording", "Select Word, Sentence, Paragraph (one line) or Block (up to a blank line). Click Original or AI to keep that wording. Double-click to choose and advance. Use the arrows to revisit changes. ∅ means no text. Author-first and AI-first set the default for undecided changes. Manual edits retire overlapping suggestions."],
+    ["Track your edits", "In Diff, Set baseline copies the current draft for comparison without a commit. Live updates as you type. Turn it off to read the earlier text alone. Step through named versions with the arrows or select a version by name. These controls never restore the earlier text. Commit saves what is in Editor as the next baseline. With AI suggestions open, switch to My edits to compare without losing them."],
+    ["Review wording", "Select Word, Sentence, Paragraph (one line) or Block (up to a blank line). Click Original or AI to keep that wording. Double-click to choose and advance. Use the arrows to revisit changes. ∅ means no text. AI settings includes the default for future reviews. The checkmark shows which wording is in the draft. Manual edits retire overlapping suggestions."],
     ["Voice and images", "Read aloud uses the selected passages or whole draft. Listen to reply reads Conversation. Test speakers in AI settings plays a local tone. Stop dictation to transcribe. Escape discards the recording. Images inserts a Markdown reference at the cursor."],
     ["Projects and sources", "Projects opens or creates a separate local workspace. New draft starts fresh within this project. In Sources, paste external research and save it, or use Save as source under a reply. Check sources to include the full texts in the next AI text request. The strip shows what will be sent. Click × to detach. Source documents stay outside the manuscript and exports."],
     ["Keep your work", "Studio autosaves locally. Commit names a version. The history count opens versions and checkpoints. New draft keeps previous text in this project’s history. Export saves Markdown and ZIP includes inserted images. This workspace has no Drive sync. Connected requests use your OpenRouter credits."]
@@ -146,7 +147,10 @@ function layout() {
       ? "0 0 calc(" + D[i + 1] * 100 + "% - 5px)"
       : "1";
   }
-  requestAnimationFrame(() => markReview(true));
+  requestAnimationFrame(() => {
+    markReview(true);
+    if (!panels[1].hidden && !view && reviewingChanges()) showComparison(true, true);
+  });
   for (let b of $("presets").children)
     b.classList.toggle(
       "on",
@@ -250,6 +254,7 @@ function titleDraft(name) {
 }
 function invalidateDraft() {
   draftEpoch++;
+  resetComparison();
   clearAttachments();
   cancelVoice();
   if (job) {
@@ -378,6 +383,11 @@ function groups() {
 function choose(items, v, newMode = mode) {
   if (items.length > 1 || mode !== newMode) checkpoint("Before grouped edit");
   remember();
+  applyWording(items, v, newMode);
+  paint();
+  tell("Draft updated. Undo restores the previous decision.");
+}
+function applyWording(items, v, newMode) {
   let out = "",
     a = 0;
   for (let e of edits) {
@@ -389,8 +399,6 @@ function choose(items, v, newMode = mode) {
   }
   text = out + text.slice(a);
   mode = newMode;
-  paint();
-  tell("Draft updated. Undo restores the previous decision.");
 }
 let extras = [];
 function ranges() {
@@ -410,7 +418,7 @@ function ranges() {
 const layer = $("selectionLayer"), reviewLayer = $("reviewLayer");
 function markReview(follow = false, current) {
   reviewLayer.replaceChildren();
-  if (view !== 0 || panels[0].hidden || panels[1].hidden || !edits.length) return;
+  if (reviewingChanges() || view !== 0 || panels[0].hidden || panels[1].hidden || !edits.length) return;
   const g = current || groups()[pos];
   if (!g || edits.every(e => e.choice != null)) return;
   reviewLayer.append(text.slice(0, g.a));
@@ -478,6 +486,133 @@ $("clearSel").onclick = () => {
   ed.setSelectionRange(0, 0);
   counts();
 };
+// Named versions are append-only. A working snapshot is separate from commits.
+let baseline = null, comparisonIndex = -1, liveComparison = true;
+let compareTimer, pickerKey = "", reviewOwn = false;
+function resetComparison(index = -1) {
+  baseline = null;
+  comparisonIndex = index;
+  reviewOwn = false;
+  pickerKey = "";
+}
+function reviewingChanges() {
+  return reviewOwn || edits.length === 0;
+}
+function comparisonOptions() {
+  const select = $("baseVersion");
+  const count = versions.length + Number(baseline !== null);
+  const key = versions.length + "/" + (baseline !== null);
+  if (key !== pickerKey) {
+    pickerKey = key;
+    select.replaceChildren();
+    versions.forEach((v, i) => select.add(new Option((i+1) + " · " + v.name, i)));
+    if (baseline !== null) select.add(new Option("Working snapshot", versions.length));
+    if (comparisonIndex < 0) select.add(new Option("No baseline", -1));
+  }
+  select.value = String(comparisonIndex);
+  select.title = "Compare Editor with " + select.selectedOptions[0]?.textContent;
+  select.disabled = !count;
+  $("older").disabled = comparisonIndex < 0 ? !count : comparisonIndex === 0;
+  $("newer").disabled = comparisonIndex < 0 || comparisonIndex >= count - 1;
+  $("liveDiff").disabled = comparisonIndex < 0;
+  $("liveDiff").setAttribute("aria-pressed", String(liveComparison && comparisonIndex >= 0));
+  $("liveDiff").textContent = liveComparison && comparisonIndex >= 0 ? "⚡ Live" : "⚡ Off";
+  $("liveDiff").title = comparisonIndex < 0 ? "Set a baseline first" : liveComparison ? "Pause comparison and show the earlier text" : "Compare as you type";
+}
+function showComparison(follow, immediate) {
+  clearTimeout(compareTimer);
+  const own = reviewingChanges();
+  $("reviewKind").hidden = !edits.length;
+  $("reviewKind").value = own ? "own" : "ai";
+  $("diffTools").hidden = view !== 0;
+  for (const id of ["diff","actions","aiTools"]) $(id).hidden = view !== 0 || own;
+  for (const id of ["historyTools","workingDiff","baselineBar"]) $(id).hidden = view !== 0 || !own;
+  if (!own || view !== 0 || panels[1].hidden) return;
+  comparisonOptions();
+  const draw = () => {
+    if (panels[1].hidden) return;
+    const paper = $("workingDiff");
+    const previous = comparisonIndex === versions.length ? baseline : versions[comparisonIndex]?.text;
+    const info = $("changeInfo");
+    const scroll = paper.scrollTop;
+    paper.replaceChildren();
+    if (previous == null || !liveComparison || previous === text) {
+      paper.textContent = previous ?? text;
+      info.textContent = previous == null ? "Set a baseline to track your next edits without a commit."
+        : !liveComparison ? "Earlier text · comparison paused" : "No changes since this version";
+      paper.scrollTop = scroll;
+      return;
+    }
+    const parts = Diff.diffWordsWithSpace(previous, text, {timeout:80, maxEditLength:1200});
+    if (!parts) {
+      paper.textContent = previous;
+      info.textContent = "Large revision · showing earlier text only";
+      return;
+    }
+    let changes = 0, offset = 0, nearest, distance = Infinity, inChange = false;
+    const fragment = document.createDocumentFragment();
+    for (const part of parts) {
+      if (part.added || part.removed) {
+        const node = add(fragment, part.added ? "ins" : "del", part.value);
+        node.title = part.added ? "Added in Editor" : "Removed from the earlier version";
+        const gap = Math.abs(ed.selectionEnd - offset);
+        if (gap < distance) { nearest = node; distance = gap; }
+        if (!inChange) changes++;
+        inChange = true;
+      } else {
+        fragment.append(part.value);
+        inChange = false;
+      }
+      if (!part.removed) offset += part.value.length;
+    }
+    paper.append(fragment);
+    info.textContent = "Earlier → Editor · " + changes + (changes === 1 ? " change" : " changes");
+    paper.scrollTop = scroll;
+    const target = follow ? paper.querySelector("ins,del") : nearest;
+    if (target) {
+      const top = target.offsetTop;
+      if (top < paper.scrollTop || top + target.offsetHeight > paper.scrollTop + paper.clientHeight)
+        paper.scrollTop = Math.max(0, top - paper.clientHeight / 3);
+    }
+  };
+  if (immediate) draw();
+  else if (!liveComparison && comparisonIndex >= 0) return;
+  else compareTimer = setTimeout(draw, 140);
+}
+function pickVersion(index) {
+  if (comparisonIndex < 0) pickerKey = "";
+  comparisonIndex = index;
+  showComparison(true, true);
+}
+$("baseVersion").onchange = () => pickVersion(+$("baseVersion").value);
+$("older").onclick = () => pickVersion(comparisonIndex < 0 ? versions.length - 1 : comparisonIndex - 1);
+$("newer").onclick = () => pickVersion(comparisonIndex + 1);
+$("setBase").onclick = () => {
+  baseline = text;
+  comparisonIndex = versions.length;
+  pickerKey = "";
+  liveComparison = true;
+  showComparison(true, true);
+  tell("Working snapshot saved locally. Commit makes a named version.");
+};
+$("liveDiff").onclick = () => {
+  if (comparisonIndex < 0) return;
+  liveComparison = !liveComparison;
+  showComparison(true, true);
+};
+$("reviewKind").onchange = () => {
+  reviewOwn = $("reviewKind").value === "own";
+  paint();
+};
+function startReview() {
+  reviewOwn = false;
+  mode = 0;
+  pos = 0;
+  if (config.aiFirst) applyWording([], null, 1);
+  reveal(1);
+  tab(0);
+}
+
 function paint(follow = true) {
   if (playback && playback.manuscript !== text)
     stopAudio("Playback stopped because the draft changed.");
@@ -490,7 +625,7 @@ function paint(follow = true) {
   }
   counts();
   $("hist").textContent = "↶ " + versions.length;
-  $("mode").value = mode;
+  showComparison(follow, follow);
   $("undo").disabled = !stack.length;
   let all = groups(),
     d = $("diff");
@@ -542,7 +677,7 @@ function paint(follow = true) {
       let a = g.a;
       for (let e of g.items) {
         b.append(text.slice(a, e.start));
-        const part = add(b, (e.choice ?? mode) === v ? "span" : "s", e.v[v] || "∅ ");
+        const part = add(b, "span", e.v[v] || "∅ ", "wording");
         if (!e.v[v]) {
           part.dataset.empty = "";
           part.title = "No text here";
@@ -551,12 +686,7 @@ function paint(follow = true) {
       }
       b.append(text.slice(a, g.b));
     }
-  } else
-    add(
-      d,
-      "p",
-      "No pending edits. Try a prompt or restore a version from history.",
-    );
+  }
   if (view === 1) preview();
 }
 ed.addEventListener("keydown", (event) => {
@@ -573,7 +703,7 @@ ed.oninput = () => {
   modify(ed.value);
   paint(false);
 };
-$("mode").onchange = () => choose([], null, +$("mode").value);
+
 $("level").onchange = () => {
   pos = 0;
   paint();
@@ -785,6 +915,7 @@ function loadExample() {
   edits = structuredClone(sampleEdits);
   titleDraft("Bookshop · example");
   versions.push({ name: "First draft", text, draftName });
+  resetComparison(0);
   tab(0);
   persist();
 }
@@ -922,13 +1053,9 @@ function runPrompt(presetName) {
   checkpoint("Before prompt");
   remember();
   edits = matches.sort((x, y) => x.start - y.start);
-  mode = 0;
-  pos = 0;
-  reveal(1);
-  tab(0);
+  startReview();
   tell(
-    matches.length +
-      " suggestions · Author-first. Undo returns to your last review.",
+    matches.length + " suggestions. Undo returns to your last review.",
   );
 }
 let threads = [{ name: "Notes", draft: "", messages: [] }],
@@ -1148,7 +1275,7 @@ for (const b of [...$("presets").children, ...$("tabs").children, ...$("bar").ch
   b.title = ({
     Write:"Editor only", Edit:"Editor, Review and Prompt", Studio:"All four panels",
     Research:"Editor and Conversation", Proofread:"Open Editor beside the rendered Preview",
-    Diff:"Compare original and proposed wording", Preview:"Render Markdown without changing your layout",
+    Diff:"Compare with an earlier version or review AI suggestions", Preview:"Render Markdown without changing your layout",
     Images:"Generate and insert illustrations", B:"Bold", I:"Italic", "• List":"Bulleted list", "❝ Quote":"Block quote"
   })[b.textContent] || "Heading level " + b.textContent.slice(1);
 switchThread(0);
@@ -1295,7 +1422,7 @@ function openProject(project, creating = false) {
           return;
         }
         next = creating ? {
-          ...previous, text:"", draftName:"Untitled", mode:0, edits:[], pos:0,
+          ...previous, baseline:null, comparisonIndex:-1, reviewOwn:false, text:"", draftName:"Untitled", mode:0, edits:[], pos:0,
           versions:[], checkpoints:[], threads:[{name:"Notes", draft:"", messages:[]}],
           current:0, view:0, scroll:0, instruction:"", artPrompt:"", separateArtPrompt:false,
           destination:"edit", sources:[], config:{assets:{},note:""}, preset:"Studio", shown:"0123"
@@ -1343,6 +1470,7 @@ function snapshot() {
     text,
     draftName,
     projectId, projects, sources,
+    baseline, comparisonIndex, liveComparison, reviewOwn,
     mode,
     edits,
     pos,
@@ -1455,6 +1583,7 @@ function restore(v) {
     draftName,
     time: Date.now(),
   });
+  resetComparison(versions.length - 1);
   paint();
   $("modal").close();
   persist();
@@ -1486,6 +1615,8 @@ $("save").onclick = () =>
   naming("Name this version", "Draft " + (versions.length + 1), (name) => {
     checkpoint("Before commit");
     versions.push({ name, text, draftName, time: Date.now() });
+    resetComparison(versions.length - 1);
+    liveComparison = true;
     remember();
     edits = [];
     paint();
@@ -1590,6 +1721,7 @@ $("import").onclick = () => {
           text: body,
           time: Date.now(),
         });
+        resetComparison(versions.length - 1);
         text = body;
         freshThread(draftName);
         reveal(0);
@@ -1625,6 +1757,10 @@ function loadWorkspace(s) {
     view,
   } = s);
   current = s.current;
+  resetComparison(s.comparisonIndex ?? versions.findLastIndex(v => !v.draftName || v.draftName === s.draftName));
+  baseline = s.baseline ?? null;
+  liveComparison = s.liveComparison !== false;
+  reviewOwn = Boolean(s.reviewOwn);
   titleDraft(
     s.draftName ||
       (s.text === sampleText
