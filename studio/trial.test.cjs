@@ -83,7 +83,9 @@ test("Studio isolated trial", async (t) => {
         ed.value = ed.value.replace("the station", "my neighbour");
         ed.dispatchEvent(new Event("input", { bubbles: true }));
       });
+      await p.click("#connection");
       await p.selectOption("#mode", "1");
+      await p.click("#closeDlg");
       await p.selectOption("#level", { label: "Paragraph" });
       await p.click("#theme");
       await saved(p);
