@@ -1,5 +1,11 @@
 # Studio changelog
 
+## Phrase links · 21 December 2026
+
+- Ctrl+K and Link create, edit and remove Markdown reference links. Choose a URL from a project source or paste an address.
+- Preview opens web links in the system browser. Markdown and ZIP export include definitions for used references. Read aloud skips the targets.
+- AI replacement proposals that change the sequence of complete Studio link identifiers are rejected. Only one continuous selection can be linked at a time.
+
 ## Live comparison · 21 December 2026
 
 - Diff compares the working text with a named version or a replaceable working snapshot. Use Set baseline, the version picker and the older and newer arrows without leaving Review. Live can be paused to read the earlier copy.
