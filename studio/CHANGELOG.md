@@ -1,5 +1,12 @@
 # Studio changelog
 
+## Local proofreading · 30 December 2026
+
+- Removed Expand notes, Check claims and Skeleton draft shortcuts and their preset instructions.
+- Disabled the built-in spellchecker. Check text offers offline Hunspell dictionaries for British English, American English and Swedish, plus basic grammar rules. Added an English thesaurus library for future use.
+- Added a compact corrections list, one-click decisions and bulk acceptance that respects earlier decisions. AI reviews also advance with one click.
+- Close Studio Dev and run `npm ci` in the studio folder after pulling this update.
+
 ## Phrase links · 21 December 2026
 
 - Ctrl+K and Link create, edit and remove Markdown reference links. Choose a URL from a project source or paste an address.
