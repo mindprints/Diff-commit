@@ -687,11 +687,6 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    #starter {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
-    }
     #artPrompt {
       min-height: 90px;
       border: 1px solid #91a6be;
@@ -794,6 +789,13 @@
     .choice .wording { font-weight:bold; text-decoration:underline; text-underline-offset:3px }
     #paper a { color:#214fac; text-decoration:underline; text-underline-offset:3px; cursor:pointer }
     .night #paper a { color:#9ccaff }
+    #diff { position:relative }
+    .correction { display:flex; align-items:center; gap:5px; padding:7px 4px; border-bottom:1px solid #8091a555; flex-wrap:wrap }
+    .correction.current { box-shadow:inset 3px 0 #cb8a12; background:#eeb64520 }
+    .correction .foundWord,.correction select,.correction .replacement { flex:1 1 74px; min-width:0; max-width:100%; overflow-wrap:anywhere; text-align:left; white-space:normal }
+    .correction button,.correction select,#checkText { font-size:14px; padding:5px 7px }
+    .correction .foundWord { background:transparent; color:inherit; border-color:transparent; text-decoration:underline dotted }
+    .correction .replacement { font-weight:600 }
   </style>
   <header>
     <strong>Studio <i>0.2.1</i></strong
@@ -805,7 +807,7 @@
     ><button id="import">Import</button><button id="export">Export</button
     ><button id="bundle" title="Export Markdown and inserted images">ZIP</button
     ><button id="theme">Light / dark</button
-    ><select id="lang" aria-label="Voice language">
+    ><select id="lang" aria-label="Spelling and voice language" title="Language for local spelling and dictation">
       <option value="en-GB">English UK</option>
       <option value="en-US">English US</option>
       <option value="sv-SE">Svenska</option></select
@@ -817,8 +819,7 @@
     <button id="newDraft" class="primary">＋ New draft</button>
     <button id="draftTitle" title="Rename draft"></button>
     <span class="space"></span>
-    <small id="liveHint">Connect AI to enable</small>
-    <div id="starter"></div>
+
   </div>
   <div id="attached" class="row" hidden></div>
   <main id="workspace">
@@ -851,7 +852,7 @@
             id="ed"
             aria-label="Manuscript"
             placeholder="Type your notes here, or import a copy from D&amp;C…"
-            spellcheck="false"
+            spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="off"
           ></textarea>
         </div>
         <div class="row">
@@ -900,6 +901,7 @@
       <section id="review">
         <div class="row head">
           <b>Review</b><span class="space"></span>
+          <button id="checkText" title="Check spelling and basic grammar locally on your selection or the whole draft">Check text</button>
           <nav id="tabs"></nav>
         </div>
         <div id="diffTools" class="row">
@@ -932,7 +934,7 @@
         <div class="row" id="actions">
           <span class="space"></span
           ><button id="allOld">All original</button
-          ><button id="allNew">All AI</button>
+          ><button id="allNew">Accept all</button>
         </div>
         <div class="scroll" id="preview" hidden>
           <article id="paper"></article>
