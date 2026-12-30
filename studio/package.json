@@ -10,8 +10,13 @@
     "test": "node --test *.test.cjs"
   },
   "dependencies": {
+    "dictionary-en": "4.0.0",
+    "dictionary-en-gb": "3.0.0",
+    "dictionary-sv": "4.0.0",
     "diff": "8.0.4",
-    "jszip": "3.10.1"
+    "hunspell-asm": "4.0.2",
+    "jszip": "3.10.1",
+    "thesaurus": "0.0.1"
   },
   "devDependencies": {
     "electron": "45.8.2",
