@@ -4,7 +4,7 @@ This is an isolated, unsigned trial. Extract the whole ZIP to a fresh folder and
 
 ## Starting fresh
 
-Export your existing draft before updating. Close Studio and keep the previous folder as a backup. Extract to the original location to retain the same app path. New draft saves the previous text in the current project’s history, clears suggested edits and instructions, and starts a fresh conversation. Click the local draft name to rename it. A new workspace starts blank. The article actions above the panels become available once AI connects.
+Export your existing draft before updating. Close Studio and keep the previous folder as a backup. Extract to the original location to retain the same app path. New draft saves the previous text in the current project’s history, clears suggested edits and instructions, and starts a fresh conversation. Click the local draft name to rename it. A new workspace starts blank.
 
 ## Local projects and sources
 
@@ -22,6 +22,16 @@ Editor displays a compact Markdown reference such as `[Norbert Wiener][s1]`. Pre
 
 Restart Studio Dev after pulling this change so Electron can open web links in the default browser.
 
+## Local proofreading
+
+After pulling this update, close Studio Dev, run `npm ci` in the studio folder and restart Studio Dev.
+
+Choose English UK, English US or Swedish at the top. In Edit, click Check text in Review. With no selection Studio checks the entire draft. Select one or more passages to limit the check. The Spelling and Grammar shortcuts in the Editor dropdown run the checks separately. These checks do not require a key or send text to a model. Custom AI editing instructions and Polish can send text to a model.
+
+Hunspell offers spelling suggestions, including alternatives in a dropdown. Grammar checks currently cover repeated function words and a few English subject–verb agreement rules. Check names and technical terms before accepting a batch. Keep or Accept advances to the next undecided item. Accept all applies only the remaining suggestions. Undo reverses the last decision or batch. In AI review, click either wording once to choose and advance.
+
+Studio disables the built-in Electron spellchecker. To stop Windows suggestions across applications on Windows 11, open Settings → Time & language → Typing and disable physical keyboard text suggestions and multilingual suggestions.
+
 ## Reviewing your own writing
 
 Open Diff. If a proposal is open, select My edits to leave those decisions intact. Set baseline takes a local working snapshot, replacing any previous working snapshot. Type in Editor and see deletions in red and additions in green. Switch off Live to see the earlier wording alone. Step through project versions or choose one by name. This never restores an older draft or sends a request.
@@ -35,8 +45,8 @@ AI settings controls how future reviews start. Author-first retains your text un
 1. Save your notes in D&C as a historical version first. In Studio use Import to read a copy of the project's content.md or a .txt file. Its .diff-commit/commits.json is optional. Verify the last few lines. Name a version “Original notes” with Commit. You can also paste notes directly.
 2. Click Connect AI. Enter an OpenRouter API key in Studio, choose Load available models and pick a text model. Click Save and connect. The key stays in memory unless you opt into Windows protected storage. Forget key removes Studio’s saved key. The model list comes from OpenRouter. Its presence does not guarantee availability for a particular request.
 3. Put audience, tone and constraints in Author note. For example, “For non-specialists. Preserve dry humour. Flag gaps rather than inventing facts.” Notes are sent to the model but excluded from Markdown exports.
-4. Clear selection for the whole manuscript, or select passages with Ctrl-drag. Expand notes generates a planning memo. Check claims requests web search, asks for conflicting statements and returns a report. Both appear in Conversation. Verify citations yourself. A model may skip search, return incomplete results or give an incorrect source. Results without provider citations are explicitly labelled.
-5. Discuss the report in the lower right. Ask for a synthesis if useful. Include latest reply passes one specific reply as extra context on the next prompt while checked. Skeleton draft offers a single whole-draft alternative for the current scope. Review it before clicking All AI. Commit a new version if you want to keep it. The history count opens named versions and checkpoints.
+4. Clear the selection for the whole manuscript, or select passages with Ctrl-drag. Request feedback in Conversation. Verify citations yourself when using web search.
+5. Include latest reply passes one specific reply as extra context on the next prompt while checked. Commit a new version if you want to keep it. The history count opens named versions and checkpoints.
 6. Use the dropdown for common tasks and the lower-left box for custom edits. Custom edits request a replacement for each selected passage separately. This can cause several billable calls. Reviews default to Author-first. Changing text while requests are in progress can invalidate the result. Use Cancel request to abandon a request. Cancellation cannot guarantee a refund.
 7. Export downloads the working Markdown. ZIP includes images inserted through Studio. Do this regularly. Local autosave is not a cloud backup.
 
