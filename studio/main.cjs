@@ -41,6 +41,7 @@ else {
         preload: path.join(__dirname, "preload.cjs"),
         additionalArguments: dev ? ["--studio-live-reload"] : [],
         partition,
+        spellcheck: false,
         sandbox: true,
         contextIsolation: true,
         nodeIntegration: false,
@@ -66,6 +67,10 @@ else {
       if (!["https:", "http:"].includes(url.protocol) || url.username || url.password)
         throw Error("Web links only");
       await require("electron").shell.openExternal(url.href);
+    });
+    ipcMain.handle("studio:proof", (event, data) => {
+      if (!trusted(event)) throw Error("Invalid window");
+      return require("./proof.cjs").run(data);
     });
     ipcMain.handle("studio:request", (e, op, data) => {
       if (!trusted(e)) throw Error("Invalid window");
