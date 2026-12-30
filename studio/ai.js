@@ -18,19 +18,8 @@ let active = false,
   recording,
   networkStatus = "";
 const builtins = {
-  "Expand notes": [
-    "report",
-    "Expand these notes into an editorial planning memo. Identify possible arguments, evidence needed, alternative interpretations and questions. Preserve the author’s voice. Mark invented examples and speculation clearly.",
-  ],
-  "Check claims": [
-    "research",
-    "Use web search to check every material factual claim against primary sources. Quote each claim briefly. Separate supported, questionable and unresolved claims. Give a source URL and date for each supported conclusion. Identify internal contradictions and missing qualifications separately. Never invent citations. Mark anything you cannot verify.",
-  ],
-  "Skeleton draft": [
-    "draft",
-    "Turn the notes into a concise Markdown skeleton article in their language. Provide a working title, opening, ordered section headings, key points, possible transitions and ending. Retain the author’s phrases. Use [verify] and [source needed] wherever necessary. Avoid filling gaps with invented details.",
-  ],
-  Spelling: ["edit", "Correct spelling and typos only."],
+  Spelling: ["spelling", "Check spelling locally without sending text to AI."],
+  Grammar: ["grammar", "Check basic grammar locally without sending text to AI."],
   "UK English": [
     "edit",
     "Convert to British English spelling. Preserve quotations and proper names.",
@@ -77,17 +66,8 @@ function rebuild(name) {
   updateImageControls();
   $("destination").hidden = !active;
   $("run").title = active ? "Run your instruction on the displayed scope and send the result to the chosen panel" : "Try a local spelling or style rule";
-  $("liveHint").textContent = active ? "" : "Connect AI to enable";
-  for (const button of $("starter").children) {
-    button.disabled = !active;
-    button.title = (active ? "" : "Connect AI first. ") + ({
-      "Expand notes": "Send an editorial planning memo to Conversation",
-      "Check claims": "Request web research and a report in Conversation. Verify sources before publishing.",
-      "Skeleton draft": "Propose an outline in Diff for your review"
-    })[button.textContent];
-  }
   for (const option of menu.children)
-    option.title = active ? presetsMap().get(option.textContent)[1] : "Choose this practice prompt";
+    option.title = active || ["Spelling","Grammar"].includes(option.textContent) ? presetsMap().get(option.textContent)[1] : "Choose this practice prompt";
 }
 function field(p, label, id, value = "", type = "text") {
   const l = add(p, "label", label, "field");
@@ -292,7 +272,7 @@ function settings() {
         rebuild(execute.textContent);
         persist();
         $("modal").close();
-        tell("Connected · use Expand notes, Check claims or Skeleton draft.");
+        tell("Connected. Spelling and basic grammar stay local.");
       } catch (e) {
         status.textContent = e.message;
       }
@@ -483,7 +463,7 @@ function propose(matches, reason) {
   startReview();
   persist();
   tell(
-    mode ? "AI wording in draft · choose All original to return to your text." : "Original retained · review the proposal in Diff. All AI applies all proposed changes.",
+    mode ? "AI wording in draft · choose All original to return to your text." : "Original retained · review the proposal in Diff. Accept all applies the remaining changes.",
   );
 }
 async function requestWork(kind, q, read = false, web = false) {
@@ -501,14 +481,14 @@ async function requestWork(kind, q, read = false, web = false) {
   const epochAtStart = draftEpoch,
     revisionAtStart = JSON.stringify(edits),
     oldNote = config.note;
-  const report = ["report", "research", "chat"].includes(kind),
+  const report = ["report", "chat"].includes(kind),
     image = kind === "image";
   if (!selected.join("").trim() && !["image", "chat"].includes(kind) && !(report && attached.size))
     return tell("Import or type your notes first.");
   if (image && !config.image)
     return tell("Choose an image model in AI settings.");
   if (
-    (kind === "research" || web) &&
+    web &&
     !confirm(
       "Request web research through OpenRouter? Search queries may include details from the notes and incur extra charges.",
     )
@@ -527,7 +507,7 @@ async function requestWork(kind, q, read = false, web = false) {
   stopAudio();
   const task = (job = { cancelled: false });
   const action = web ? "Requesting research" : ({
-    research: "Checking claims", chat: "Waiting for reply", draft: "Drafting outline",
+    chat: "Waiting for reply", draft: "Preparing draft",
     report: "Preparing feedback", edit: "Preparing edits", image: "Creating image"
   })[kind] || "Working";
   activity(action);
@@ -590,7 +570,7 @@ async function requestWork(kind, q, read = false, web = false) {
           },
         ],
       };
-      if (web || kind === "research")
+      if (web)
         body.tools = [{ type: "openrouter:web_search" }];
       if (image)
         body.modalities = config.imageOnly ? ["image"] : ["image", "text"];
@@ -620,7 +600,7 @@ async function requestWork(kind, q, read = false, web = false) {
             ?.filter((a) => a.url_citation?.url)
             .map((a) => a.url_citation.url) || [];
         let note =
-          web || kind === "research"
+          web
             ? refs.length
               ? "\n\nProvider citations · verify before publication\n" +
                 [...new Set(refs)].join("\n")
@@ -862,8 +842,6 @@ function initAI() {
       tell("Cancelling…");
     }
   };
-  for (const name of ["Expand notes", "Check claims", "Skeleton draft"])
-    btn($("starter"), name, () => runPrompt(name)).disabled = true;
   $("generate").onclick = () =>
     requestWork("image", $("artPrompt").value.trim());
   $("file").onchange = async (e) => {
