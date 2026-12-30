@@ -25,8 +25,7 @@ test("Studio isolated trial", async (t) => {
     p.locator("#state").filter({ hasText: "Saved locally" }).waitFor();
   let p = await open();
   assert.equal(await p.inputValue("#ed"), "");
-  assert.equal(await p.locator("#starter button:visible").count(), 3);
-  assert.equal(await p.locator("#starter button:disabled").count(), 3);
+  assert.equal(await p.locator("#starter").count(), 0);
   await p.evaluate(() => loadExample());
   await t.test(
     "Editor split button persists and runs with Prompt hidden",
@@ -188,6 +187,8 @@ test("Studio isolated trial", async (t) => {
     async () => {
       const page = await b.newPage({ viewport: { width: 1366, height: 850 } });
       try {
+        await page.exposeFunction("localProof", require("./proof.cjs").run);
+        await page.addInitScript(()=>{ window.studioAI = { proof:data=>window.localProof(data), call:async()=>({connected:false}) }; });
         await page.goto(url);
         await saved(page);
         const sample =
@@ -255,6 +256,7 @@ test("Studio isolated trial", async (t) => {
         await page.click('#promptChoices button:text("Spelling")');
         assert.equal(await marks.count(), 2);
         await page.click("#executePrompt");
+        await page.locator(".correction").first().waitFor();
         await page.click("#allNew");
         assert.equal(
           await page.inputValue("#ed"),
