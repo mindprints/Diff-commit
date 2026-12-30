@@ -78,10 +78,12 @@ test("article workflow with simulated provider boundary", async (t) => {
   p.setDefaultTimeout(4000);
   p.on("pageerror", (e) => errors.push(e.message));
   p.on("dialog", (d) => d.accept());
+  await p.exposeFunction("localProof",require("./proof.cjs").run);
   await p.addInitScript(() => {
     window.calls = [];
     window.replies = [];
     window.studioAI = {
+      proof:data=>window.localProof(data),
       call: async (op, data) => {
         if (op === "models")
           return [{ id: "test/editor", out: ["text"], input: ["text"] }];
@@ -132,17 +134,17 @@ test("article workflow with simulated provider boundary", async (t) => {
   await p.getByText("Save note", { exact: true }).click();
   const respond = async (name, r) => {
     await p.evaluate((r) => window.replies.push(r), r);
-    await p.locator("#starter").getByText(name).click();
+    await p.evaluate(kind=>requestWork(kind==="web"?"chat":kind,"Review these notes",false,kind==="web"),name);
     await p.locator("#cancelAI").waitFor({ state: "hidden" });
   };
   await t.test(
-    "note expansion, source labels and missing-citation warning",
+    "custom reports, source labels and missing-citation warning",
     async () => {
-      await respond("Expand notes", { text: "Verify the opening year." });
+      await respond("report", { text: "Verify the opening year." });
       assert.match(await p.textContent("#log"), /opening year/);
-      await respond("Check claims", { text: "Conflicting years." });
+      await respond("web", { text: "Conflicting years." });
       assert.match(await p.textContent("#log"), /unverified/);
-      await respond("Check claims", {
+      await respond("web", {
         text: "Check the archive.",
         refs: [{ url_citation: { url: "https://example.org/archive" } }],
       });
@@ -155,10 +157,10 @@ test("article workflow with simulated provider boundary", async (t) => {
     },
   );
   await t.test(
-    "skeleton uses only opted-in feedback and requires author decision",
+    "custom draft uses only opted-in feedback and requires author decision",
     async () => {
       await p.check("#includeFeedback");
-      await respond("Skeleton draft", {
+      await respond("draft", {
         text: "# The station\n\n## Opening [verify]",
       });
       assert.equal(await p.inputValue("#ed"), notes);
@@ -183,14 +185,14 @@ test("article workflow with simulated provider boundary", async (t) => {
   await t.test(
     "late and truncated replies cannot overwrite typing",
     async () => {
-      await respond("Skeleton draft", { text: "Partial", stop: "length" });
+      await respond("draft", { text: "Partial", stop: "length" });
       assert.match(await p.textContent("#status"), /Incomplete/);
       await p.evaluate(() => {
         window.pause = true;
         replies.push({ text: "Late" });
       });
-      await p.locator("#starter").getByText("Skeleton draft").click();
-      await p.locator('footer[data-stage="busy"] #activity').filter({hasText:"Drafting outline"}).waitFor();
+      await p.evaluate(()=>{void requestWork("draft","Prepare a draft")});
+      await p.locator('footer[data-stage="busy"] #activity').filter({hasText:"Preparing draft"}).waitFor();
       await p.locator("#elapsed").filter({hasText:/[0-9]+s/}).waitFor();
       await p.fill("#ed", "My new notes");
       await p.evaluate(() => {
@@ -283,13 +285,13 @@ test("article workflow with simulated provider boundary", async (t) => {
     assert.match(await zip.file("content.md").async("string"), /images\//);
     assert.equal(zip.file(/\.png$/).length, 1);
   });
-  await t.test("Article actions across layouts and quick prompts", async () => {
+  await t.test("Article actions removed across layouts and quick prompts", async () => {
     await p.setViewportSize({ width: 980, height: 700 });
     for (const name of ["Write", "Research", "Proofread", "Edit", "Studio"]) {
       await p.getByRole("button", { name, exact: true }).click();
       assert.equal(
-        await p.locator("#starter button:visible:enabled").count(),
-        3,
+        await p.locator("#starter, #liveHint").count(),
+        0,
       );
       assert.ok(
         await p.evaluate(() => document.body.scrollWidth <= innerWidth),
@@ -417,14 +419,14 @@ test("article workflow with simulated provider boundary", async (t) => {
     assert.equal(await mark.textContent(),"Red apple.");
     await p.selectOption("#level", {label:"Block"});
     assert.equal(await mark.textContent(),"Red apple.\nGreen pear.");
-    await p.locator(".alt").dblclick();
+    await p.locator(".alt").click();
     assert.equal(await p.textContent("#which"), "2 / 2");
     assert.equal(await mark.textContent(),"Blue sky.");
     assert.match(await p.inputValue("#ed"),/RED apple\.\nGREEN pear/);
     await p.keyboard.press("ArrowLeft");
     assert.equal(await p.textContent("#which"),"1 / 2");
     await p.locator(".orig").click();
-    assert.equal(await p.textContent("#which"),"1 / 2");
+    assert.equal(await p.textContent("#which"),"2 / 2");
     await p.locator("#tabs").getByText("Preview").click();
     assert.equal(await mark.count(),0);
     await p.locator("#tabs").getByText("Diff").click();
@@ -468,7 +470,7 @@ test("article workflow with simulated provider boundary", async (t) => {
     await p.getByRole("button",{name:"Edit",exact:true}).click();
     await p.fill("#ed","An article.");
     await p.evaluate(()=>propose([{start:0,v:["An","The"],choice:null}],"Test"));
-    await p.locator(".alt").dblclick();
+    await p.locator(".alt").click();
     assert.equal(await p.locator("#reviewLayer span").count(),0);
     for(const name of ["Write","Edit"]) await p.getByRole("button",{name,exact:true}).click();
     assert.equal(await p.locator("#reviewLayer span").count(),0);
@@ -605,6 +607,36 @@ test("article workflow with simulated provider boundary", async (t) => {
     await p.click("#addLink");
     assert.deepEqual(await p.evaluate(()=>ranges()),[[0,4],[5,12]]);
     assert.ok(await p.isHidden("#modal"));
+  });
+  await t.test("Local spelling and grammar in Review never call a connected model",async()=>{
+    await p.fill("#ed","We is reading teh book and the the mispelled word.");
+    await p.evaluate(()=>{ extras=[];ed.setSelectionRange(0,0); counts(); });
+    const count = await p.evaluate(()=>calls.length);
+    await p.click("#checkText");
+    await p.locator(".correction").first().waitFor();
+    assert.equal(await p.locator(".correction").count(),4);
+    assert.ok(await p.isHidden("#level"));
+    assert.equal(await p.inputValue("#ed"),"We is reading teh book and the the mispelled word.");
+    await p.locator(".current").getByText("Keep",{exact:true}).click();
+    assert.equal(await p.textContent(".current .foundWord"),"teh");
+    await p.click("#allNew");
+    assert.equal(await p.inputValue("#ed"),"We is reading the book and the misspelled word.");
+    await p.click("#undo");
+    assert.equal(await p.inputValue("#ed"),"We is reading teh book and the the mispelled word.");
+    assert.equal(await p.evaluate(()=>calls.length),count);
+    assert.doesNotMatch(await p.textContent("#promptChoices"),/Expand notes|Check claims|Skeleton draft/);
+  });
+  await t.test("One click chooses and moves to each remaining proposal",async()=>{
+    await p.fill("#ed","first next last");
+    await p.selectOption("#level",{label:"Word"},{force:true});
+    await p.evaluate(()=>propose(["first","next","last"].map(word=>({start:text.indexOf(word),v:[word,word.toUpperCase()],choice:null})),"Test"));
+    await p.locator(".orig").click();
+    assert.equal(await p.textContent("#which"),"2 / 3");
+    await p.locator(".alt").click();
+    assert.equal(await p.textContent("#which"),"3 / 3");
+    await p.locator(".alt").click();
+    assert.equal(await p.inputValue("#ed"),"first NEXT LAST");
+    assert.equal(await p.locator("#reviewLayer span").count(),0);
   });
   await t.test("retired speech default migrates and voice choices follow the model", async () => {
     await p.evaluate(() => {
