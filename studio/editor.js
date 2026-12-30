@@ -84,10 +84,11 @@ $("help").onclick = () => {
     ["Choose a workspace", "Write shows the Editor. Edit adds Review and Prompt. Research pairs Editor with Conversation. Proofread opens Editor beside the rendered Markdown Preview. Studio shows all four panels. Drag dividers to resize and use the footer to restore hidden panels."],
     ["Write and select", "Use the triangle beside Editor to show or hide Markdown tools. Select text, then Ctrl-drag to add another passage. No selection means the whole draft. Blue marks your selections. Gold marks the current review item and does not change your prompt scope."],
     ["Links", "Select one word or phrase and press Ctrl+K or use Link in the Markdown toolbar. Paste a web address or choose a source with a URL. Click inside a linked phrase and press Ctrl+K to edit or remove it. Preview opens the address in your browser. Export and ZIP add Markdown reference definitions."],
-    ["Run a prompt", "Choose a standard prompt with the arrow, then click its name to run. The three shortcuts above the panels run immediately. Expand notes and Check claims send reports to Conversation. Skeleton draft offers an outline in Diff. Check claims can use paid web search. Verify the sources."],
+    ["Check text", "In Review, Check text runs local spelling and basic grammar for the chosen language. Select passages first or check the whole manuscript. Review suggested replacements before accepting all. Kept wording stays unchanged. Grammar checks cover repeated function words and a few English agreement rules."],
+    ["Run a prompt", "Choose a standard prompt with the arrow, then click its name to run. Spelling and Grammar run locally. Custom AI prompts and Polish still use your connected model."],
     ["Custom prompts", "With AI connected, choose Diff for wording changes, Conversation for feedback or Images to generate an illustration. Opening Images copies your instruction into an empty image field without running it. Use prompt replaces a separate image instruction. Include latest reply adds the current thread’s latest eligible AI reply while checked. Pinned prompts starts with your current instruction. Give it a name and save to reuse it."],
     ["Track your edits", "In Diff, Set baseline copies the current draft for comparison without a commit. Live updates as you type. Turn it off to read the earlier text alone. Step through named versions with the arrows or select a version by name. These controls never restore the earlier text. Commit saves what is in Editor as the next baseline. With AI suggestions open, switch to My edits to compare without losing them."],
-    ["Review wording", "Select Word, Sentence, Paragraph (one line) or Block (up to a blank line). Click Original or AI to keep that wording. Double-click to choose and advance. Use the arrows to revisit changes. ∅ means no text. AI settings includes the default for future reviews. The checkmark shows which wording is in the draft. Manual edits retire overlapping suggestions."],
+    ["Review wording", "Select Word, Sentence, Paragraph (one line) or Block (up to a blank line). Click Original or AI to choose that wording and advance to the next undecided change. Use the arrows to revisit changes. ∅ means no text. AI settings includes the default for future reviews. The checkmark shows which wording is in the draft. Manual edits retire overlapping suggestions."],
     ["Voice and images", "Read aloud uses the selected passages or whole draft. Listen to reply reads Conversation. Test speakers in AI settings plays a local tone. Stop dictation to transcribe. Escape discards the recording. Images inserts a Markdown reference at the cursor."],
     ["Projects and sources", "Projects opens or creates a separate local workspace. New draft starts fresh within this project. In Sources, paste external research and save it, or use Save as source under a reply. Check sources to include the full texts in the next AI text request. The strip shows what will be sent. Click × to detach. Source documents stay outside the manuscript and exports."],
     ["Keep your work", "Studio autosaves locally. Commit names a version. The history count opens versions and checkpoints. New draft keeps previous text in this project’s history. Export saves Markdown and ZIP includes inserted images. This workspace has no Drive sync. Connected requests use your OpenRouter credits."]
@@ -356,7 +357,7 @@ function modify(s) {
 }
 function groups() {
   let all = [],
-    k = $("level").selectedIndex;
+    k = localReview() ? 0 : $("level").selectedIndex;
   for (let e of edits) {
     let a = e.start,
       b = a + val(e).length;
@@ -374,28 +375,37 @@ function groups() {
         if (b < text.length && text[b] !== "\n") b++;
       }
     }
-    if (all.length && (all.at(-1).b > e.start || (k && all.at(-1).a === a))) {
+    if (!e.rule && all.length && (all.at(-1).b > e.start || (k && all.at(-1).a === a))) {
       all.at(-1).items.push(e);
       all.at(-1).b = Math.max(b, all.at(-1).b);
     } else all.push({ a, b, items: [e] });
   }
   return all;
 }
-function choose(items, v, newMode = mode) {
+function choose(items, v, newMode = mode, advanceFrom = null) {
+  if (!items.length) return;
   if (items.length > 1 || mode !== newMode) checkpoint("Before grouped edit");
   remember();
   applyWording(items, v, newMode);
+  if (advanceFrom !== null) {
+    const all = groups();
+    const pending = g => g.items.some(e => e.choice == null);
+    let next = all.findIndex((g,i) => i > advanceFrom && pending(g));
+    if (next < 0) next = all.findIndex(pending);
+    pos = next < 0 ? advanceFrom : next;
+  }
   paint();
   tell("Draft updated. Undo restores the previous decision.");
 }
 function applyWording(items, v, newMode) {
+  const selected = new Set(items);
   let out = "",
     a = 0;
   for (let e of edits) {
     out += text.slice(a, e.start);
     a = e.start + val(e).length;
     e.start = out.length;
-    if (items.includes(e)) e.choice = v;
+    if (selected.has(e)) e.choice = v;
     out += e.v[e.choice ?? newMode];
   }
   text = out + text.slice(a);
@@ -607,11 +617,77 @@ $("reviewKind").onchange = () => {
   reviewOwn = $("reviewKind").value === "own";
   paint();
 };
+function localReview() {
+  return Boolean(edits[0]?.rule);
+}
+async function checkText(kind = "both") {
+  if (job || blocked || !ready || playback || recording || speech)
+    return tell("Finish the current task or resolve the save warning before checking.");
+  if (!bridge?.proof) return tell("Restart Studio Dev after installing the local dictionaries.");
+  const before = text, epoch = draftEpoch, prior = JSON.stringify(edits);
+  const ranges = scopeNow(), language = $("lang").value;
+  if (!ranges.some(([a,b]) => before.slice(a,b).trim())) return tell("Select or enter some text first.");
+  const task = job = {local:true};
+  $("checkText").disabled = true;
+  activity("Checking locally");
+  tell($("scope").textContent + " · " + language);
+  try {
+    const {found, unrecognised} = await bridge.proof({text:before, ranges, language, kind});
+    if (task.cancelled || epoch !== draftEpoch || before !== text || prior !== JSON.stringify(edits))
+      return tell("The draft or review changed. Run the check again.");
+    const note = unrecognised ? " · " + unrecognised + " unrecognised without suggestions" : "";
+    if (!found.length) return tell("No new corrections suggested · " + language + note);
+    checkpoint("Before local check");
+    remember();
+    edits = found;
+    startReview();
+    persist();
+    tell(found.length + " local suggestions · " + language + note);
+  } catch (error) {
+    tell("Local check failed. " + error.message);
+  } finally {
+    job = null;
+    $("checkText").disabled = false;
+    activity();
+  }
+}
+$("checkText").onclick = () => checkText();
+
+function renderCorrections(d, follow) {
+  const remaining = edits.filter(e => e.choice == null).length;
+  add(d,"small",remaining ? remaining + " left · Choose a correction or keep your wording" : "Check complete · Undo reverses your last action");
+  for (const [i,e] of edits.entries()) {
+    const row = add(d,"div","", "correction" + (pos === i && remaining ? " current" : ""));
+    const original = btn(row,e.v[0].trim() || "∅",() => { pos = i; paint(); },"foundWord");
+    original.title = e.rule + " · Show in Editor";
+    add(row,"span","→");
+    if (e.alternatives.length > 1 && e.choice == null) {
+      const select = add(row,"select","");
+      select.setAttribute("aria-label","Correction for " + e.v[0]);
+      for (const word of e.alternatives) select.add(new Option(word,word));
+      select.value = e.v[1];
+      select.onchange = () => { e.v[1] = select.value; };
+    } else add(row,"span",e.v[1] || "Remove repeat","replacement");
+    for (const [v,label] of [[0,"Keep"],[1,"Accept"]]) {
+      const button = btn(row,label,() => {
+        if (e.choice === v) return;
+        choose([e],v,mode,i);
+      }, e.choice === v ? "on" : "");
+      button.setAttribute("aria-pressed",String(e.choice === v));
+      button.title = (v ? "Accept correction" : "Keep original") + " and advance";
+    }
+  }
+  if (follow && remaining && view === 0 && !reviewOwn) {
+    const current = d.querySelector(".current");
+    if (current) d.scrollTop = Math.max(0,current.offsetTop - d.clientHeight/3);
+  }
+}
+
 function startReview() {
   reviewOwn = false;
   mode = 0;
   pos = 0;
-  if (config.aiFirst) applyWording([], null, 1);
+  if (!localReview() && config.aiFirst) applyWording([], null, 1);
   reveal(1);
   tab(0);
 }
@@ -640,7 +716,18 @@ function paint(follow = true) {
   for (let id of ["previous", "next", "allOld", "allNew"])
     $(id).disabled = !all.length;
   $("which").textContent = all.length ? pos + 1 + " / " + all.length : "0 / 0";
-  if (all.length) {
+  const local = localReview();
+  $("reviewKind").options[0].text = local ? "Corrections" : "AI suggestions";
+  $("level").hidden = local;
+  const left = edits.filter(e => e.choice == null).length;
+  $("allNew").disabled = !left;
+  $("allNew").textContent = left ? "Accept all (" + left + ")" : "Accept all";
+  $("allNew").classList.add("primary");
+  $("allOld").textContent = local ? "Keep remaining" : "All original";
+  $("allOld").title = local ? "Keep undecided words unchanged" : "Restore all original wording";
+  $("allOld").disabled = local ? !left : !all.length;
+  if (local) renderCorrections(d, follow);
+  else if (all.length) {
     let g = all[pos];
     add(
       d,
@@ -656,20 +743,10 @@ function paint(follow = true) {
         b = previousChoices[v] || document.createElement("button");
       b.replaceChildren();
       b.className = "choice " + (v ? "alt" : "orig") + (on ? " used" : "");
-      b.title = "Click to choose · Double-click to choose and advance";
-      b.onclick = (event) => {
-        if (event.detail > 1) return;
-        const scroll = d.scrollTop;
-        choose(g.items, v);
-        d.scrollTop = scroll;
+      b.title = "Choose this wording and advance to the next undecided change";
+      b.onclick = () => {
+        choose(g.items, v, mode, pos);
         b.focus({preventScroll:true});
-      };
-      b.ondblclick = () => {
-        if (pos + 1 < groups().length) {
-          pos++;
-          paint();
-          b.focus({preventScroll:true});
-        } else tell("End of review.");
       };
       d.append(b);
       add(
@@ -717,8 +794,8 @@ $("undo").onclick = () => {
     paint();
   }
 };
-$("allOld").onclick = () => choose(edits, 0);
-$("allNew").onclick = () => choose(edits, 1);
+$("allOld").onclick = () => choose(localReview() ? edits.filter(e => e.choice == null) : edits, 0);
+$("allNew").onclick = () => choose(edits.filter(e => e.choice == null), 1);
 for (let [id, n] of [
   ["previous", -1],
   ["next", 1],
@@ -1048,12 +1125,8 @@ function loadExample() {
   persist();
 }
 const rules = {
-  Spelling: [
-    ["bookseler", "bookseller"],
-    ["teh", "the"],
-    ["recieve", "receive"],
-    ["seperate", "separate"],
-  ],
+  Spelling: [],
+  Grammar: [],
   "UK English": [
     ["color", "colour"],
     ["favor", "favour"],
@@ -1077,7 +1150,7 @@ const picker = $("choosePrompt"),
   execute = $("executePrompt");
 function selectPrompt(name) {
   execute.textContent = name;
-  execute.title = "Run " + name + " on the selection or entire draft";
+  execute.title = (["Spelling","Grammar"].includes(name) ? "Run locally · " : "Run ") + name + " on the selection or entire draft";
   for (const option of menu.children)
     option.setAttribute("aria-pressed", String(option.textContent === name));
 }
@@ -1122,11 +1195,19 @@ execute.onclick = () => {
 };
 $("run").onclick = () => runPrompt();
 function runPrompt(presetName) {
+  if (presetName === "Spelling" || presetName === "Grammar")
+    return checkText(presetName.toLowerCase());
+  if (!presetName && $("destination").value === "edit") {
+    const command = $("instruction").value.trim().toLowerCase().replace(/[.!?]+$/, "");
+    if (/^(?:spell[ -]?check|(?:check )?spelling)$/.test(command)) return checkText("spelling");
+    if (/^(?:check )?grammar$/.test(command)) return checkText("grammar");
+    if (/^(?:check )?(?:spelling and grammar|grammar and spelling)$/.test(command)) return checkText();
+  }
   const image = active && (presetName
     ? presetsMap().get(presetName)?.[0] === "image"
     : $("destination").value === "image");
   const usingSources = active && attached.size && (presetName
-    ? ["report", "research"].includes(presetsMap().get(presetName)?.[0])
+    ? presetsMap().get(presetName)?.[0] === "report"
     : $("destination").value === "report");
   if (!text.trim() && !image && !usingSources)
     return tell("Type or import your notes before running a prompt.");
@@ -1150,6 +1231,7 @@ function runPrompt(presetName) {
             : /sample|polish|review/i.test(q)
               ? "Polish"
               : "");
+  if (key === "Spelling") return checkText("spelling");
   if (!key)
     return tell(
       "Simulated editing · choose Spelling, UK English, Shorten or Polish.",
@@ -1393,7 +1475,7 @@ for (const [id, hint] of Object.entries({
   context:"Set author guidance for AI requests", pins:"Save the current prompt or manage pinned prompts",
   includeFeedback:"Include the latest AI reply from this conversation in your prompt",
   level:"Group changes by word, sentence, line or blank-line block", undo:"Undo the last editing decision",
-  previous:"Previous change", next:"Next change", allOld:"Use all original wording", allNew:"Accept every AI suggestion",
+  previous:"Previous change", next:"Next change", allOld:"Use all original wording", allNew:"Accept all undecided suggestions, keeping your previous decisions",
   generate:"Generate an image using the image model", insertArt:"Insert Markdown at the cursor",
   saveArt:"Save the image separately", talk:"Record a conversation message", send:"Send to this conversation",
   stopReading:"Stop manuscript playback", stopReply:"Stop reply playback",
@@ -1617,6 +1699,7 @@ function snapshot() {
     format: !$("bar").hidden,
     config,
     activePrompt: execute.textContent,
+    language: $("lang").value,
     instruction: $("instruction").value,
     artPrompt: $("artPrompt").value,
     separateArtPrompt,
@@ -1909,6 +1992,7 @@ function loadWorkspace(s) {
   if (s.activePrompt === "Sample edits") s.activePrompt = "Polish";
   if (Object.hasOwn(rules, s.activePrompt))
     selectPrompt(s.activePrompt);
+  $("lang").value = s.language || "en-GB";
   $("instruction").value = s.instruction;
   $("level").selectedIndex = s.level;
   $("destination").value = ["report", "image"].includes(s.destination) ? s.destination : "edit";
